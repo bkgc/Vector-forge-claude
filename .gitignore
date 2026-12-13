@@ -1,0 +1,11 @@
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+# render outputs created while testing (samples/ is kept on purpose)
+*_out/
+/out/
