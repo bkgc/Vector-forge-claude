@@ -18,6 +18,80 @@ VectorForge is a [Claude Code](https://claude.com/claude-code) plugin and the ve
 
 The two animated SVGs in [`samples/`](samples) ([hero attack](samples/humanoid_attack.svg), [slime hop](samples/slime_hop.svg)) play in any browser.
 
+## Gallery
+
+Every picture below comes from one of the specs in [`examples/`](plugins/vector-forge/skills/vector-forge/examples) (named under each picture), shrunk for the page. Render any of them at full size with `vectorforge.py render examples/<name>.json --out art/<name>`, or rebuild this gallery with `python tools/build_gallery.py`.
+
+### Backgrounds and environments
+
+Depth layers built from separate pieces (sky, clouds, mountains, two tree rows and a foreground), each one breathing on its own and looping without seams. Here they scroll as parallax.
+
+![Forest parallax: sky, clouds, mountains, far trees, near trees and foreground](samples/gallery/parallax_forest.gif) ![Animated waterfall](samples/gallery/waterfall_flow.gif)
+
+`bg_sky`, `bg_clouds`, `bg_mountains`, `bg_forest_far`, `bg_forest_near`, `bg_foreground`, `bg_waterfall`
+
+![Village with swaying trees and chimney smoke](samples/gallery/village_breeze.gif) ![Farm with swaying crops](samples/gallery/farm_breeze.gif)
+
+`env_village`, `env_farm`. Each house, tree, fence and rock is also exported as its own SVG and PNG:
+
+![Props exported one by one](samples/gallery/props_preview.png)
+
+`env_props`
+
+### Tilesets, interiors and scenery packs
+
+![47-tile autotile grass set](samples/gallery/tileset_grass.png) ![Interior with animated clock, lamps, TV and plants](samples/gallery/interior_home.gif)
+
+`tileset_grass` (47 autotile pieces with Unity rules), `interior_home` (seamless floors and walls, autotile border and furniture)
+
+![Platformer meadow with swaying trees and spinning coins](samples/gallery/meadow_platformer.gif)
+
+`scenery_platformer`
+
+![City by day](samples/gallery/town_day.png) ![City at night with lit windows and street lights](samples/gallery/town_night.gif) ![City from the top](samples/gallery/town_top.png)
+
+`scenery_city`: the same pack side-on by day, by night and top-down.
+
+### Characters
+
+![Chibi kit characters: knight, archer, wizard, farmer, goblin, skeleton, custom, slime, bat and ghost](samples/gallery/kit_lineup.gif)
+
+`kit_*`: chibi characters assembled from vector parts (`vectorforge.py kit --preset knight`).
+
+![Side-view party with weapons](samples/gallery/party.png) ![Top-down hero in 8 directions](samples/gallery/hero8.png) ![Mushroom enemy pack](samples/gallery/mushrooms.png) ![Animals](samples/gallery/critters.png)
+
+`actor_side_party`, `actor_topdown_hero`, `actor_mushroom`, `actor_animals`: characters and animals made by code, with shadow, flash, stun, projectiles and portraits.
+
+The rigged characters at the top of this page are `humanoid`, `robot`, `slime`, `topdown_hero` and `iso_mage`.
+
+### UI
+
+![Sci-fi UI kit: buttons, toggles, bars, frames, panels, gems, badges, stars, hearts and loaders](samples/gallery/scifi_ui.png)
+
+`uikit_scifi`: a whole interface kit from one spec, as 9-slice atlases at any size.
+
+![Banner with a pulse](samples/gallery/banner_pulse.gif) ![Health bar with a damage trail](samples/gallery/bar_damage.gif) ![Cursor idle and select](samples/gallery/cursors.gif)
+
+`ui_banner`, `ui_bar`, `ui_cursor` (plus `ui_button`, `ui_panel`, `ui_icons` and `ui_bar_fill` in the overview at the top)
+
+### Spells and effects
+
+![Nova and vortex spells in nine elements](samples/gallery/spells_elements.gif)
+
+![Bolt and pillar of light](samples/gallery/spells_bolt_pillar.gif)
+
+`magic_spells`: each spell is drawn once and coloured per element (nine for the nova), with start, loop and impact.
+
+![Dust puff and hit spark](samples/gallery/dust_hit.gif)
+
+`vfx_dust`, `vfx_hit` (plus `vfx_explosion`, `vfx_fire`, `vfx_slash` and `vfx_particles` at the top)
+
+### Image tracing
+
+![Orb traced from a PNG and animated](samples/gallery/imported_orb.gif)
+
+`imported_orb`: a raster picture turned into vector shapes, then animated.
+
 ## Why vector
 
 - **One master, any size.** The spec is drawn once in design units. VectorForge writes it as SVG and rasterises it with its own anti-aliased renderer at whatever size the game needs (`scale`, plus `export_scales` for extra sizes). A 4K export is drawn from the curves, not upscaled.
@@ -94,6 +168,7 @@ Import the `svg/` frames (set the import *Scale*) or the PNG sheet; the sheet JS
 ```
 python -m pip install -r requirements-dev.txt
 python tests/test_vectorforge.py -v
+python tools/build_gallery.py                         # rebuild samples/gallery/
 VF_UPDATE_GOLDEN=1 python tests/test_vectorforge.py   # after an intended visual change
 ```
 
@@ -114,6 +189,8 @@ VectorForge es un plugin de [Claude Code](https://claude.com/claude-code), el he
 **Por qué vectorial**: se dibuja una sola vez y se exporta a cualquier tamaño (un PNG 4K se dibuja desde las curvas, no se agranda); tiene un acabado suave y moderno (curvas, degradados, brillos, contornos suaves y animación con easing); y sirve en cualquier motor (PNG en todos, SVG por frame para Vector Graphics de Unity, Godot, Figma, Inkscape y la web).
 
 **Qué incluye**: personajes con rig completo (humanoide lateral, robot, héroe top-down de 4 direcciones, mago isométrico), variantes de color, destello de golpe y siluetas, capas de equipo, UI (botones con estados, paneles 9-slice, barras con estela de daño, iconos, cursor, banners con fuente vectorial con acentos), efectos (explosión, fuego en bucle, corte, impacto, polvo, partículas), un kit chibi (`vectorforge.py kit --preset knight`: 24 personajes y 5 monstruos armados con piezas vectoriales), fondos por capas de profundidad con neblina y bucle sin costuras, exportados también pieza por pieza (cada árbol, nube, roca o casa en su propio SVG y PNG), tilesets autotile de 47 piezas con reglas para Unity, interiores por piezas (pisos y paredes sin costuras, borde autotile y 28 muebles, con reloj, plantas, lámparas, tele, cocina y lavabo animados), paquetes de escenario por piezas (terreno autotile en 14 temas, plataformas, cielo, siluetas de ciudad, fachadas, 27 objetos y objetos de inventario, con árboles que se mecen, antorchas, faroles, semáforo, monedas que giran y versión de noche), kits de interfaz completos desde un solo spec (botones, interruptores animados, barras, marcos que brillan, paneles, gemas, insignias, estrellas, corazones y cargadores, en atlas 9-slice a cualquier tamaño), hechizos por elemento (remolinos, llamaradas, pilares de luz, vórtices, portales y proyectiles, dibujados una vez y coloreados en nueve elementos o con tu propia rampa, con inicio, bucle e impacto), personajes y animales hechos por código (humanoides con armas, siete especies de animales y un enemigo hongo, de lado o top-down en 4 u 8 direcciones, con sombra, destello, aturdimiento, proyectiles, tiras, GIF y retratos), generadores de escenario animados (árboles que se mecen, agua, humo de chimenea, faroles, luciérnagas, cascadas), vectorización de imágenes, reglas de calidad con `lint` y un importador de Unity que corta los sprites y crea los clips y el Animator.
+
+**Galería**: la [galería](#gallery) muestra un ejemplo de cada cosa que hace: fondos por capas en parallax, pueblo y granja animados, tileset, interior, escenarios de día, de noche y desde arriba, personajes del kit chibi, grupo de aventureros, héroe en 8 direcciones, animales, kit de interfaz sci-fi, barras, banners, cursores, hechizos en nueve elementos, efectos y una imagen vectorizada. Cada imagen indica el ejemplo de [`examples/`](plugins/vector-forge/skills/vector-forge/examples) que la genera; `python tools/build_gallery.py` la vuelve a armar.
 
 **Instalar**:
 

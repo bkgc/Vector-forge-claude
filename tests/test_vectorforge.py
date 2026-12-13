@@ -936,6 +936,33 @@ def golden_hashes():
     return out
 
 
+class Gallery(unittest.TestCase):
+    def test_readme_gallery_is_complete(self):
+        import re
+        with open(os.path.join(ROOT, "README.md"), encoding="utf-8") as f:
+            readme = f.read()
+        used = set(re.findall(r"samples/gallery/([\w.]+\.(?:gif|png))", readme))
+        folder = os.path.join(ROOT, "samples", "gallery")
+        on_disk = set(os.listdir(folder))
+        self.assertTrue(used)
+        self.assertEqual(used - on_disk, set(), "README links missing gallery files")
+        self.assertEqual(on_disk - used, set(), "gallery files the README never shows")
+        names = {os.path.splitext(os.path.basename(p))[0] for p in EXAMPLES}
+        for ex in re.findall(r"`((?:bg|env|tileset|interior|scenery|actor|kit|uikit|ui|magic|vfx|imported)_\w+)`", readme):
+            if ex not in ("kit_",):
+                self.assertIn(ex, names, f"README names an example that does not exist: {ex}")
+        self.assertLess(sum(os.path.getsize(os.path.join(folder, n)) for n in on_disk), 3 * 1024 * 1024)
+
+    def test_gallery_script_lists_real_examples(self):
+        sys.path.insert(0, os.path.join(ROOT, "tools"))
+        try:
+            import build_gallery
+        finally:
+            sys.path.pop(0)
+        names = {os.path.splitext(os.path.basename(p))[0] for p in EXAMPLES}
+        self.assertEqual(set(build_gallery.NEEDED) - names, set())
+
+
 class Golden(unittest.TestCase):
     def test_golden(self):
         got = golden_hashes()
