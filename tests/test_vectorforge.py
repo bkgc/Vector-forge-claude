@@ -27,6 +27,7 @@ import vfkit  # noqa: E402
 import vfinterior  # noqa: E402
 import vfscene  # noqa: E402
 import vfactor  # noqa: E402
+import vfui  # noqa: E402
 from PIL import Image  # noqa: E402
 
 EXAMPLES = sorted(glob.glob(os.path.join(SKILL, "examples", "*.json")))
@@ -684,6 +685,91 @@ class Actors(unittest.TestCase):
         for extra in ({"scale": 0}, {"export_scales": [20]}, {"tiles": 1}):
             with self.subTest(extra=extra), self.assertRaises(vf.SpecError):
                 vfactor.validate(dict({"name": "x", "actor": {}}, **extra), vf.HELPERS)
+
+
+class UIKit(unittest.TestCase):
+    """A whole UI kit from one spec, drawn as vectors (vfui)."""
+
+    def test_scifi_example(self):
+        tmp = tempfile.mkdtemp()
+        res = vf.render(os.path.join(SKILL, "examples", "uikit_scifi.json"), tmp)
+        self.assertEqual(res["lint"], [])
+        doc = read_json(tmp, "scifi_ui_atlas.json")
+        self.assertEqual(doc["meta"]["kind"], "ui_kit")
+        self.assertEqual(doc["meta"]["scale"], 4)
+        self.assertEqual(doc["meta"]["ui"]["reference_resolution"], [1920, 1080])
+        sprites = {s["name"]: s for s in doc["sprites"]}
+        self.assertEqual(len(sprites), res["pieces"])
+        b = sprites["scifi_ui_button_steel_32x12_normal"]
+        self.assertEqual((b["w"], b["h"]), (128, 48))
+        self.assertEqual(b["border"], [24, 16, 24, 12])                   # L, B, R, T at 4 px per unit
+        self.assertEqual(b["nine_slice"], [24, 12, 24, 16])
+        for nm in ("icon_dark_close_pressed", "round_red_normal", "toggle_bronze_on", "radio_on", "bar_h_frame",
+                   "bar_v_green_50", "frame_purple_32", "panel_steel_screen", "gem_blue_up", "orb_green",
+                   "badge_crest_wings_yellow", "star_half", "heart_full", "led_red_off", "spinner_petals_white"):
+            self.assertIn(f"scifi_ui_{nm}", sprites)
+            self.assertTrue(os.path.exists(os.path.join(tmp, "svg", f"scifi_ui_{nm}.svg")), nm)
+            self.assertTrue(os.path.exists(os.path.join(tmp, "pieces", f"scifi_ui_{nm}.png")), nm)
+        tg = read_json(tmp, "scifi_ui_toggle_steel_sheet.json")
+        self.assertEqual({t["name"]: t["loop"] for t in tg["meta"]["frameTags"]}, {"turn_on": False, "turn_off": False})
+        sp = read_json(tmp, "scifi_ui_spinner_dots_white_sheet.json")
+        self.assertEqual(sp["meta"]["frameTags"][0]["to"], 11)
+        self.assertTrue(sp["meta"]["frameTags"][0]["loop"])
+        with open(os.path.join(tmp, "scifi_ui_frame_cyan_16_pulse.svg"), encoding="utf-8") as f:
+            self.assertIn("<animate", f.read())
+        with open(os.path.join(tmp, "scifi_ui_atlas.svg"), encoding="utf-8") as f:
+            self.assertIn("Gradient", f.read())
+        self.assertTrue(os.path.exists(os.path.join(tmp, "gifs", "scifi_ui_spinner_segments_white_spin.gif")))
+        with Image.open(os.path.join(tmp, "scifi_ui_atlas.png")) as im:
+            self.assertEqual(im.size, (doc["meta"]["size"]["w"], doc["meta"]["size"]["h"]))
+
+    def test_export_scales_and_sections(self):
+        d = {"name": "mini", "scale": 2, "export_scales": [1],
+             "uikit": {"materials": ["steel"], "colors": ["red"], "buttons": {"sizes": [[32, 12]]},
+                       "icon_buttons": ["plus"], "round_buttons": False, "toggles": False, "checkboxes": False, "bars": False, "frames": False, "panels": False, "gems": False, "badges": False, "stars": False, "hearts": False, "leds": False, "spinners": False}}
+        res, out = render_dict(d)
+        self.assertEqual(res["pieces"], 6)                                # 4 button states + 2 icon states
+        a2 = read_json(out, "mini_atlas.json")
+        a1 = read_json(out, "x1", "mini_atlas.json")
+        self.assertEqual(a1["meta"]["size"]["w"] * 2, a2["meta"]["size"]["w"])
+        self.assertEqual(a1["sprites"][0]["border"], [6, 4, 6, 3])
+        self.assertEqual(res["sheets"], [])
+
+    def test_custom_colours_capsule_bars_and_segments_stay_in_their_boxes(self):
+        d = {"name": "c", "scale": 1,
+             "uikit": {"materials": ["#4a6a8a", "gold"], "colors": ["#e04080", "cyan"],
+                       "bars": {"style": "capsule", "segments": 4, "length": 64, "thickness": 9,
+                                "levels": [60, 5]},
+                       "frames": {"sizes": [20], "colors": ["#ffcc00"]},
+                       "spinners": {"list": ["dots"], "size": 32, "colors": ["cyan"]}}}
+        res, out = render_dict(d)
+        self.assertEqual(res["lint"], [])
+        doc = read_json(out, "c_atlas.json")
+        self.assertIn("c_bar_h_#e04080_60", {s["name"] for s in doc["sprites"]})
+
+    def test_bad_uikit(self):
+        bad = [
+            [],
+            {"materials": ["plastic"]},
+            {"colors": ["mauve"]},
+            {"buttons": {"sizes": [[8, 4]]}},
+            {"buttons": {"states": ["glowing"]}},
+            {"icon_buttons": ["star"]},
+            {"bars": {"style": "zigzag"}},
+            {"bars": {"levels": [120]}},
+            {"frames": {"sizes": [200]}},
+            {"spinners": ["swirl"]},
+            {"badges": ["ribbon"]},
+            {"gems": {"arrows": ["sideways"]}},
+            {"toggles": 3},
+            {"widgets": True},
+        ]
+        for i, u in enumerate(bad):
+            with self.subTest(case=i), self.assertRaises(vf.SpecError):
+                vfui.validate({"name": "x", "uikit": u}, vf.HELPERS)
+        for extra in ({"scale": 0}, {"export_scales": [9]}, {"size": [8, 8]}):
+            with self.subTest(extra=extra), self.assertRaises(vf.SpecError):
+                vfui.validate(dict({"name": "x", "uikit": {}}, **extra), vf.HELPERS)
 
 
 class Kit(unittest.TestCase):

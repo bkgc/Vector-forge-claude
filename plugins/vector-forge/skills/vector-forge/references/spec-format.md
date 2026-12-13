@@ -297,6 +297,41 @@ Outputs per actor:
 - `strips/<actor>/…png` per action and direction, with `_Shadow` strips; `grids/<actor>_<action>_grid.png`; `gifs/<actor>_<action>.gif`; `<actor>_portrait.png/.svg` and `_portrait_framed.png/.svg`; `x<N>/` sheets for each `export_scales` entry.
 - `<name>_preview.png`: every actor and action on one checkerboard.
 
+## UI kits (`uikit`)
+
+A whole UI kit from one spec, drawn in vectors. No `size` or `parts` at the top level; the palette defaults to `forge`. Top-level keys: `name`, `uikit`, `palette`, `scale` (1–8, default 4: pixels per unit in the PNGs), `export_scales`, `description`. Every section is on unless set to `false`; a list sets the section's items, an object its options.
+
+```jsonc
+{"name": "scifi_ui", "scale": 4, "uikit": {
+  "materials": ["steel", "dark", "bronze"],      // steel dark bronze gold wood stone, a palette key or #hex
+  "colors": ["red", "yellow", "blue", "green"],  // red orange yellow green cyan blue purple white, a key or #hex
+  "outline": "ink",
+  "buttons": {"sizes": [[32, 12], [48, 16]], "states": ["normal", "hover", "pressed", "disabled"]},
+  "icon_buttons": ["left", "right", "up", "down", "plus", "minus", "close", "check", "play", "pause"],
+  "round_buttons": {"size": 14},
+  "toggles": {"size": [24, 12], "color": "green"},
+  "checkboxes": {"size": 10},
+  "bars": {"length": 48, "thickness": 7, "style": "slant", "levels": [100, 75, 50, 25, 0],
+           "segments": 0, "vertical": true, "material": "steel"},
+  "frames": {"sizes": [16, 24, 32], "colors": ["white", "cyan"], "corners": true},
+  "panels": {"size": 32},
+  "gems": {"size": 13, "arrows": ["none", "up"], "orbs": true},
+  "badges": ["shield", "crest", "wings", "crest_wings"],
+  "stars": {"size": 13}, "hearts": {"size": 11}, "leds": {"size": [7, 4]},
+  "spinners": {"list": ["segments", "petals", "dots"], "size": 24, "colors": ["white"]},
+  "reference_resolution": [480, 270], "columns": 256
+}}
+```
+
+Sizes are in design units (SpriteForge's 1x pixels): buttons 16–160 x 8–32, bars 24–160 long and 5–16 thick, frames 12–96, spinners 12–96.
+
+Outputs:
+
+- `<name>_atlas.png` + `.json` (`meta.kind` `ui_kit`, `meta.scale`, `unity.ppu` 100, `ui.reference_resolution` scaled): every piece as a named sprite `<name>_<piece>` with `group` and its material, colour, state or level. 9-slice pieces carry `border` in Unity order (L, B, R, T) and `nine_slice` as (L, T, R, B), in pixels of that atlas.
+- `<name>_atlas.svg` and `svg/<name>_<piece>.svg`: the vectors. `pieces/<name>_<piece>.png`: one PNG per piece. `x<N>/<name>_atlas.png/.json` for each `export_scales` entry.
+- `<name>_toggle_<material>_sheet` (`turn_on`, `turn_off`), `<name>_frame_<color>_<size>_sheet` (`pulse`, looping) and `<name>_spinner_<style>_<color>_sheet` (`spin`, looping), each with an animated SVG and a GIF in `gifs/`.
+- `<name>_preview.png`: the atlas, stretched 9-slice tests and the animation frames.
+
 ## Kit characters (`vectorforge.py kit`)
 
 `kit` writes an ordinary spec, so everything above applies to it. The pieces live in a 28 x 28 design cell, facing right, with the feet on y = 25.2. Parts: `shadow`, `root` (moves the whole body), `cape` / `hair` (follow with `delay`), `shield`, `arm_back`, `leg_back`, `leg_front`, `body`, `head`, `top`, `weapon`, `arm_front`, `arrow` (bows), `spark` (staves and wands), `smear` (swings). Palette letters (darkest first): skin `K k j`, hair `h H I`, metal `M N O Q`, primary `p P R`, secondary `s S T`, plus `l L` leather, `w` wood, `g G` gold, `b B` bone, `e` ink, `E` off-white, `r` red glow, `y` straw. Change a slot's letters in `palette` to recolour every piece. The written spec keeps the options in `kit`.

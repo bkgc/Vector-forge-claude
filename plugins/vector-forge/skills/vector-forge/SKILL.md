@@ -169,6 +169,15 @@ For a whole animated cast without drawing parts by hand, write a spec with an `"
 - **Files the way engines and asset packs expect**: an SVG sheet and a self-playing SVG per action and direction, one SVG per frame, PNG strips per action (`Name-Action.png`, `Action_Direction.png` or `name_action`), `_Shadow` strips, grids per action for multi-direction actors, GIFs, and a portrait (plain and framed) in PNG and SVG. `scale` sets the PNG size (default 2: a 40-unit cell is 80 px) and `export_scales` adds more sizes.
 - **Unity**: events in `meta.actor.events` name the frames where a hit lands (`strike`), a projectile leaves (`spawn`), damage is taken (`hit`), a jump leaves or lands (`takeoff`, `ground`) and a stun starts (`stun`).
 
+## UI kits (a whole kit from one spec)
+
+For a complete game UI on one material and colour system, write a spec with a `"uikit"` block; see `examples/uikit_scifi.json` and *UI kits (`uikit`)* in `references/spec-format.md`. Every section is on by default; `false` turns one off.
+
+- **Pieces**: pill buttons in four states, icon buttons, round buttons, toggles, checkboxes and radios, slanted or capsule bars (frame, fill and pre-filled levels, horizontal and vertical), glowing frames, panels with and without a screen, gems and orbs, shields, crests and winged badges, stars, hearts, LEDs and spinners. All are drawn as shaded vector shapes, so they stay sharp at any size.
+- **Sizes**: pieces are designed at SpriteForge's 1x sizes in units; `scale` (default 4) sets the PNG size, so the default 480x270 reference resolution becomes 1920x1080, and `export_scales` adds more atlases in `x<N>/`.
+- **Alive where it helps**: toggles slide with an ease-out (`turn_on`, `turn_off`), spinners loop, and glowing frames pulse. Each has a sheet, an animated SVG and a GIF.
+- **9-slice**: buttons, bar frames and fills, frames and panels carry borders in the atlas JSON, scaled to the PNG size. Check the stretched tests in the preview.
+
 ## Tracing a picture (`vectorize` and `image`)
 
 - `vectorforge.py vectorize picture.png art/thing.json --colors 8 --size 64` traces a reference into a spec of editable `path` shapes (one per colour, largest first, holes kept), ready to split into parts and animate.
