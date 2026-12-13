@@ -229,6 +229,38 @@ Tiles are 16 units; `export_scales` gives the PNG sizes (`[1, 2, 4]` → 16, 32 
 
 Outputs: `<name>_atlas.svg`; `svg/<name>_<piece>.svg` (animated SVGs for animated props) and `svg/<name>_border_tile_XX_mM.svg`; `<name>_border_source.svg`; `<name>_demo.svg` (tiles defined once and reused); per size `<name>_<px>_atlas.png/.json` (each sprite's rectangle, pivot, group, kind and frame, `meta.rule_tiles` for floors and walls, `meta.animations` with sprite names, fps and loop), `<name>_<px>_border_tileset.png/.json` (47 tiles, bitmask lookup, blob rule tile) and `<name>_<px>_demo.png`; `<name>_demo.gif` and `<name>_preview.png`.
 
+## Scenery (`scenery`)
+
+```json
+"scenery": {
+  "export_scales": [1, 2, 3], "outline": "ink",
+  "side": {"themes": ["spring", {"rust": {"base": "industrial", "cap": ["r0", "w1", "r2", "r3"]}}], "curves": true,
+           "background": [{"name": "bg", "darken": 0.5, "tint": "p1", "amount": 0.4}], "far": true},
+  "topdown": {"themes": ["dirt", "water", "plateau"], "curves": true},
+  "sky": {"ramp": ["p1", "p2", "c2", "c3"], "night_ramp": ["ink", "b0", "p0", "p1"], "height": 96},
+  "skyline": {"layers": 3, "width": 256, "height": 96, "ramp": ["p0", "p1", "m1"], "tint": "c3", "windows": "o1"},
+  "foreground": {"color": "ink"},
+  "facades": ["brick", "glass"],
+  "props": ["pine", "lamp", {"id": "big_rock", "kind": "rock", "seed": 3}],
+  "items": {"sword": ["iron", "gold"], "potion": ["red", "blue"]},
+  "pickups": ["coin", "gem"],
+  "night": true
+}
+```
+
+Tiles are 16 units; `export_scales` gives the PNG sizes (`[1, 2, 3]` → 16, 32 and 48 px tiles). Give at least one of `side`, `topdown`, `sky`, `skyline`, `foreground`, `facades`, `props`, `items` and `pickups`. Colours are palette keys or hex.
+
+- `side.themes`: `spring`, `summer`, `autumn`, `winter`, `lava`, `ice`, `desert`, `dungeon`, `industrial`, or `{"name": {...}}` with `base` (a theme to start from), `cap` and `body` (4 colours dark → light; `cap: null` for none), `pattern` (`dirt`, `stone`, `cracks`, `ice`, `bricks`, `panels`, `sand`, `water`, `grass`, `flagstone`, `boards`, `curtain`, `plain`), `edge` (`grass`, `leaves`, `snow`, `sand`, `molten`, `metal`), `deco` and `glow`. `curves: true` adds a rounded set. `background` adds darker versions (`darken` 0–0.9, `tint`, `amount`); `far: true` adds a soft distant tile per theme. Each side theme also gets platform pieces, a pillar and a bridge.
+- `topdown.themes`: `dirt`, `sand`, `water`, `plateau`, `stone`, or custom with `body`, `pattern`, `edge` (`path`, `water`, `cliff`; a cliff needs `top`); `ground` sets the grass ramp under them.
+- `sky`: `ramp` (top → bottom), optional `night_ramp` and `height`. `skyline`: `layers` 1–5, `width` 32–1024, `height` 32–512, `ramp`, `tint`, `windows`. `foreground`: `color`, `width`, `height`.
+- `facades`: `brick`, `wood`, `glass`, `panel`, `stone`, `stucco`, or `{"name": {"wall": [...], "trim": [...], "pattern": ...}}`. Each gives `wall`, `window`, `window_lit`, `door`, `shop`, `awning`, `cornice` and `base` pieces.
+- `props`: names or `{"id", "kind", ...}`. Kinds: `barrel`, `beehive`, `bench`, `bin`, `bush`, `chain`, `chest`, `cone`, `crate`, `fence`, `flowers`, `grass_tuft`, `hydrant`, `lamp`, `mushroom`, `palm`, `pine`, `pole`, `rock`, `round_tree`, `sign`, `spikes`, `street_sign`, `torch`, `traffic_light`, `trash_bag`, `vine`. Options: `wood` / `leaves` / `stone` / `metal` ramps, `seed`, `animate: false`. Animated: trees, bushes, flowers, grass and mushrooms `sway`; `vine` and `chain` `swing`; `torch` `flicker`; `lamp` `buzz` (at night); `traffic_light` `signal`.
+- `items`: shape → materials. Shapes: `sword`, `axe`, `pickaxe`, `shield`, `helmet`, `armor`, `ring`, `potion`, `book`, `chest`, `gem`, `key`, `bow`, `staff`, `scroll`, `apple`, `bread`, `meat`. Materials: `wood`, `leather`, `bronze`, `iron`, `steel`, `gold`, `crystal`, `obsidian`, `red`, `crimson`, `blue`, `cyan`, `green`, `purple`, `yellow`, `white`, `dark`, `bread`.
+- `pickups`: `coin` and / or `gem` (8-frame spins).
+- `night`: `true` or `{"darken", "tint", "amount"}` renders a second, night pack. `animate: false` keeps everything still; `demo: false` skips the demos.
+
+Outputs per size: `<name>_<px>[_night]_atlas.png/.json` (kind `scenery_atlas`: each sprite's rectangle, pivot, group and info, `meta.animations`), `<name>_<px>_items_atlas.png/.json`, `<name>_<px>[_night]_<set>_tileset.png/.json` (47 tiles, bitmask lookup, `meta.rule_tiles`), sheets for the far tiles, sky, skyline layers, foreground, animated props and pickups, and the side and top-down demos. Vectors: `<name>_atlas.svg`, `svg/<name>_<piece>.svg` (animated where it moves), item SVGs, tileset and source SVGs, demo SVGs (tiles defined once and reused). Also `<name>[_night]_side_demo.gif` and `<name>_preview.png`.
+
 ## Kit characters (`vectorforge.py kit`)
 
 `kit` writes an ordinary spec, so everything above applies to it. The pieces live in a 28 x 28 design cell, facing right, with the feet on y = 25.2. Parts: `shadow`, `root` (moves the whole body), `cape` / `hair` (follow with `delay`), `shield`, `arm_back`, `leg_back`, `leg_front`, `body`, `head`, `top`, `weapon`, `arm_front`, `arrow` (bows), `spark` (staves and wands), `smear` (swings). Palette letters (darkest first): skin `K k j`, hair `h H I`, metal `M N O Q`, primary `p P R`, secondary `s S T`, plus `l L` leather, `w` wood, `g G` gold, `b B` bone, `e` ink, `E` off-white, `r` red glow, `y` straw. Change a slot's letters in `palette` to recolour every piece. The written spec keeps the options in `kit`.
