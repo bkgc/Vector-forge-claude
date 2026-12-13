@@ -1,0 +1,78 @@
+{
+  "name": "forest_far",
+  "size": [
+    256,
+    144
+  ],
+  "scale": 2,
+  "background": {
+    "depth": 0.45,
+    "scene": "forest",
+    "haze": {
+      "color": "e",
+      "amount": 0.35
+    }
+  },
+  "unity": {
+    "ppu": 16,
+    "pivot": [
+      0.5,
+      0
+    ]
+  },
+  "palette": {
+    "$base": "sweetie16"
+  },
+  "parts": [
+    {
+      "id": "trees",
+      "shapes": [
+        {
+          "type": "ridge",
+          "base": 108,
+          "amp": 6,
+          "seed": 5,
+          "fill": "7",
+          "shade": "8",
+          "pieces": {
+            "shape": "pine",
+            "spacing": 8,
+            "jitter": 2.5,
+            "height": [
+              16,
+              24
+            ],
+            "width": [
+              8,
+              11
+            ],
+            "seed": 9,
+            "fill": "7",
+            "highlight": "6",
+            "shadow": "8"
+          },
+          "sway": {
+            "values": [
+              0,
+              0.6,
+              0,
+              -0.6
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "animations": {
+    "breeze": {
+      "frames": 4,
+      "durations": [
+        280,
+        280,
+        280,
+        280
+      ],
+      "tracks": {}
+    }
+  }
+}

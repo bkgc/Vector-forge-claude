@@ -878,6 +878,8 @@ def frame_nodes(spec, pal, anim, i, only=None, skip=None, outline=True, flip=Fal
         local = []
         for k, s in enumerate(src.get("shapes") or []):
             s = resolve_shape(s, i, n, loop)
+            if s.get("type") in GENERATOR_SHAPES and "canvas" not in s:
+                s = dict(s, canvas=[cw_, ch_])  # generators that wrap or fill need the canvas size
             local.append((s, build_shape(s, pal, f"part '{pid}' shape {k}")))
         if p.get("image"):
             import vftrace
@@ -928,6 +930,9 @@ def frame_nodes(spec, pal, anim, i, only=None, skip=None, outline=True, flip=Fal
                 erode_clips[pid] = clip
         elif pid in erode_clips:
             clip = erode_clips[pid]
+        if p.get("clip_box"):  # a fixed window the part moves inside (water streaks, scrolling panels)
+            x0, y0, x1, y1 = [float(v) for v in p["clip_box"]]
+            group_children = [vc.Group(group_children, clip=[vc.p_rect(x0 + ml, y0 + mt, x1 + ml, y1 + mt)])]
         if op < 1 or clip:
             nodes.append(vc.Group(group_children, opacity=op, clip=clip, tag=pid))
         else:
@@ -1262,7 +1267,9 @@ def lint(spec, pal, anims, frames_by_anim, raster):
                 break
     # baseline
     for an, frs in raster.items():
-        if any(w in an for w in FIXED_BASELINE) and "run" not in an and len(frs) > 1 and not is_vfx and not is_ui:
+        creature = (spec.get("character") or {}).get("body") == "creature"  # hops, floats, flies
+        if any(w in an for w in FIXED_BASELINE) and "run" not in an and len(frs) > 1 and not is_vfx and not is_ui \
+                and not creature:
             bottoms = [b[3] for b in (_alpha_bbox(f) for f in frs) if b]
             if bottoms and (max(bottoms) - min(bottoms)) / sc > 1.0:
                 warns.append(f"{an}: the lowest point moves {(max(bottoms) - min(bottoms)) / sc:.1f} units between frames; "
@@ -1291,6 +1298,8 @@ def lint(spec, pal, anims, frames_by_anim, raster):
         warns += lint_ui(spec, anims, raster)
     if is_vfx:
         warns += lint_vfx(spec, pal, anims, frames_by_anim, raster, flat)
+    for hook in LINT_HOOKS:
+        warns += hook(spec, pal, anims, frames_by_anim, raster)
     return warns
 
 
@@ -1520,9 +1529,12 @@ def render(spec_path, out_dir=None, write_frames=False, zoom=None):
                                         for an, frs in full_by_anim.items()}
     preview = write_preview(name, prev_src, var_raster, border, out_dir, PW, PH, zoom)
     warns = lint(spec, pal, anims, frames_by_anim, raster)
-    return {"name": name, "sheet": png, "json": png[:-4] + ".json", "svg": vec, "states": states, "gifs": gifs,
+    result = {"name": name, "sheet": png, "json": png[:-4] + ".json", "svg": vec, "states": states, "gifs": gifs,
             "preview": preview, "variants": list(variants), "layers": layers, "exports": extra,
             "cell_px": [PW, PH], "lint": warns}
+    for hook in RENDER_HOOKS:
+        hook(spec, pal, anims, frames_by_anim, out_dir, sc, result)
+    return result
 
 
 def render_lint_only(spec_path):
@@ -1563,12 +1575,19 @@ class _Helpers:
 HELPERS = _Helpers()
 
 # kit modules register their generator blocks / shapes when present
-for _mod in ("vfenv", "vfgen", "vfinterior", "vfscene", "vfactor", "vfui", "vfmagic"):
+LINT_HOOKS = []    # fn(spec, pal, anims, frames_by_anim, raster) -> [warnings]
+RENDER_HOOKS = []  # fn(spec, pal, anims, frames_by_anim, out_dir, scale, result) -> None (extra outputs)
+SCENE_HOOKS = []   # fn([(spec, result), ...]) -> [warnings] across specs rendered together
+
+for _mod in ("vfenv", "vfgen", "vfkit", "vfinterior", "vfscene", "vfactor", "vfui", "vfmagic"):
     try:
-        __import__(_mod)
+        _m = __import__(_mod)
     except ModuleNotFoundError as _e:
         if _e.name != _mod:
             raise
+    else:
+        if hasattr(_m, "register"):
+            _m.register(sys.modules[__name__])
 
 
 # ============================================================================= CLI
@@ -1656,6 +1675,11 @@ def main(argv=None):
                 if out and len(specs) > 1:
                     out = os.path.join(a.out, load_spec(s).get("name", os.path.splitext(os.path.basename(s))[0]))
                 results.append(render(s, out, a.frames, a.zoom))
+            if len(specs) > 1:
+                pairs = [(load_spec(s), r) for s, r in zip(specs, results)]
+                for hook in SCENE_HOOKS:
+                    for w in hook(pairs):
+                        results.append({"scene_lint": w})
             _print(results if len(results) > 1 else results[0])
         elif a.cmd == "lint":
             out = {}

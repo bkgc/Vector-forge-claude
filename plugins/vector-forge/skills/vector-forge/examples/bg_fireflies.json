@@ -1,0 +1,110 @@
+{
+  "name": "firefly",
+  "size": [
+    6,
+    6
+  ],
+  "scale": 4,
+  "background": {
+    "depth": 0,
+    "role": "prop",
+    "seamless": false
+  },
+  "unity": {
+    "ppu": 16,
+    "pivot": [
+      0.5,
+      0.5
+    ]
+  },
+  "vfx": {
+    "blend": "additive",
+    "layer": "front"
+  },
+  "palette": {
+    "$base": "sweetie16"
+  },
+  "parts": [
+    {
+      "id": "glow",
+      "shapes": [
+        {
+          "type": "circle",
+          "center": [
+            3,
+            3
+          ],
+          "r": 2.8,
+          "fill": {
+            "radial": [
+              3,
+              3,
+              2.8
+            ],
+            "stops": [
+              [
+                0,
+                "5@0.55"
+              ],
+              [
+                1,
+                "5@0"
+              ]
+            ]
+          }
+        },
+        {
+          "type": "circle",
+          "center": [
+            3,
+            3
+          ],
+          "r": 0.9,
+          "fill": "4"
+        },
+        {
+          "type": "circle",
+          "center": [
+            3,
+            3
+          ],
+          "r": 0.45,
+          "fill": "c"
+        }
+      ]
+    }
+  ],
+  "animations": {
+    "blink": {
+      "frames": 4,
+      "durations": [
+        300,
+        200,
+        300,
+        200
+      ],
+      "tracks": {
+        "glow": {
+          "opacity": [
+            0.35,
+            0.8,
+            1,
+            0.8
+          ],
+          "sx": [
+            0.8,
+            1,
+            1.1,
+            1
+          ],
+          "sy": [
+            0.8,
+            1,
+            1.1,
+            1
+          ]
+        }
+      }
+    }
+  }
+}

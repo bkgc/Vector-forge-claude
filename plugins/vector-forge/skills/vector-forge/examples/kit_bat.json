@@ -1,0 +1,493 @@
+{
+ "name": "kit_bat",
+ "character": {
+  "genre": "platformer",
+  "role": "enemy",
+  "body": "creature",
+  "equipment": false,
+  "max_colors": 16,
+  "strike_frame": {
+   "attack": 1
+  }
+ },
+ "size": [
+  28,
+  28
+ ],
+ "scale": 2,
+ "margin": [
+  8,
+  8,
+  8,
+  0
+ ],
+ "palette": {
+  "$base": "forge",
+  "l": "#6b3d2e",
+  "L": "#9a5f3c",
+  "w": "#9a5f3c",
+  "g": "#c5862b",
+  "G": "#f2c650",
+  "e": "#1b1424",
+  "E": "#f4efe4",
+  "b": "#ddd3bd",
+  "B": "#f6f0e0",
+  "x": "#1b1424",
+  "r": "#c94448",
+  "y": "#f2c650",
+  "K": "#c06f52",
+  "k": "#eba77f",
+  "j": "#ffd6ad",
+  "h": "#3b2326",
+  "H": "#6b3d2e",
+  "I": "#9a5f3c",
+  "M": "#555a6e",
+  "N": "#8d93a8",
+  "O": "#c8cde0",
+  "Q": "#f4efe4",
+  "p": "#2e1a45",
+  "P": "#533077",
+  "R": "#8350a8",
+  "s": "#3b2326",
+  "S": "#6b3d2e",
+  "T": "#9a5f3c"
+ },
+ "outline": {
+  "color": "x",
+  "width": 0.55
+ },
+ "unity": {
+  "ppu": 16,
+  "pivot": [
+   0.5,
+   0.078
+  ]
+ },
+ "kit": {
+  "monster": "bat",
+  "skin": "human",
+  "hair": "brown",
+  "metal": "steel",
+  "primary": "purple",
+  "secondary": "brown"
+ },
+ "parts": [
+  {
+   "id": "shadow",
+   "pivot": [
+    14,
+    25.2
+   ],
+   "shapes": [
+    {
+     "type": "ellipse",
+     "fill": "x",
+     "box": [
+      9.6,
+      24.6,
+      18.4,
+      26
+     ],
+     "opacity": 0.22,
+     "outline": false
+    }
+   ]
+  },
+  {
+   "id": "body",
+   "pivot": [
+    14,
+    13
+   ],
+   "shapes": []
+  },
+  {
+   "id": "wing_back",
+   "pivot": [
+    12.8,
+    12.4
+   ],
+   "parent": "body",
+   "shapes": [
+    {
+     "type": "path",
+     "fill": "p",
+     "d": "M0 0 C-2.6 -3.8 -6.6 -4.6 -9.2 -2.6 C-8 -1.6 -7.8 -0.4 -8.2 0.8 C-6.8 0 -5.6 0.4 -5 1.6 C-3.8 0.6 -2.4 0.8 -1.6 2 Z",
+     "shade": {
+      "dir": "t",
+      "amount": 0.25
+     },
+     "transform": {
+      "translate": [
+       12.8,
+       12.4
+      ],
+      "scale": [
+       1,
+       1
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "torso",
+   "pivot": [
+    14,
+    13
+   ],
+   "parent": "body",
+   "shapes": [
+    {
+     "type": "circle",
+     "fill": "P",
+     "center": [
+      14,
+      13
+     ],
+     "r": 3.6,
+     "shade": {
+      "dir": "tl",
+      "amount": 0.22
+     },
+     "gloss": 0.3
+    },
+    {
+     "type": "polygon",
+     "fill": "P",
+     "points": [
+      [
+       11.4,
+       10.8
+      ],
+      [
+       11.8,
+       7.4
+      ],
+      [
+       13.4,
+       10
+      ]
+     ]
+    },
+    {
+     "type": "polygon",
+     "fill": "P",
+     "points": [
+      [
+       14.8,
+       10
+      ],
+      [
+       16.6,
+       7.2
+      ],
+      [
+       16.8,
+       10.8
+      ]
+     ]
+    },
+    {
+     "type": "ellipse",
+     "fill": "r",
+     "box": [
+      14.4,
+      11.6,
+      15.8,
+      13.4
+     ],
+     "outline": false
+    },
+    {
+     "type": "ellipse",
+     "fill": "r",
+     "box": [
+      16.2,
+      11.6,
+      17.2,
+      13.2
+     ],
+     "outline": false
+    },
+    {
+     "type": "circle",
+     "fill": "E",
+     "center": [
+      14.9,
+      12.1
+     ],
+     "r": 0.3,
+     "outline": false
+    },
+    {
+     "type": "polygon",
+     "fill": "E",
+     "points": [
+      [
+       15.2,
+       14.6
+      ],
+      [
+       15.6,
+       15.6
+      ],
+      [
+       16,
+       14.6
+      ]
+     ],
+     "outline": false
+    }
+   ]
+  },
+  {
+   "id": "wing_front",
+   "pivot": [
+    15.4,
+    12.6
+   ],
+   "parent": "body",
+   "shapes": [
+    {
+     "type": "path",
+     "fill": "P",
+     "d": "M0 0 C-2.6 -3.8 -6.6 -4.6 -9.2 -2.6 C-8 -1.6 -7.8 -0.4 -8.2 0.8 C-6.8 0 -5.6 0.4 -5 1.6 C-3.8 0.6 -2.4 0.8 -1.6 2 Z",
+     "shade": {
+      "dir": "t",
+      "amount": 0.25
+     },
+     "transform": {
+      "translate": [
+       15.4,
+       12.6
+      ],
+      "scale": [
+       -1,
+       1
+      ]
+     }
+    }
+   ]
+  }
+ ],
+ "animations": {
+  "idle": {
+   "frames": 4,
+   "fps": 10,
+   "tracks": {
+    "body": {
+     "y": [
+      0,
+      -0.6,
+      -1,
+      -0.6
+     ]
+    },
+    "wing_back": {
+     "rot": [
+      -30,
+      10,
+      40,
+      10
+     ]
+    },
+    "wing_front": {
+     "rot": [
+      30,
+      -10,
+      -40,
+      -10
+     ]
+    },
+    "shadow": {
+     "sx": [
+      1,
+      0.95,
+      0.9,
+      0.95
+     ]
+    }
+   }
+  },
+  "walk": {
+   "frames": 4,
+   "fps": 12,
+   "tracks": {
+    "body": {
+     "y": [
+      0,
+      -1,
+      -1.4,
+      -1
+     ],
+     "x": [
+      0,
+      0.4,
+      0.8,
+      0.4
+     ],
+     "rot": 10
+    },
+    "wing_back": {
+     "rot": [
+      -30,
+      10,
+      40,
+      10
+     ]
+    },
+    "wing_front": {
+     "rot": [
+      30,
+      -10,
+      -40,
+      -10
+     ]
+    }
+   }
+  },
+  "attack": {
+   "frames": 5,
+   "loop": false,
+   "durations": [
+    260,
+    60,
+    140,
+    100,
+    100
+   ],
+   "tracks": {
+    "body": {
+     "y": [
+      -2,
+      3,
+      4,
+      1,
+      0
+     ],
+     "x": [
+      -2,
+      3,
+      4,
+      2,
+      0
+     ],
+     "rot": [
+      -20,
+      30,
+      35,
+      15,
+      0
+     ]
+    },
+    "wing_back": {
+     "rot": [
+      -50,
+      40,
+      40,
+      10,
+      0
+     ]
+    },
+    "wing_front": {
+     "rot": [
+      50,
+      -40,
+      -40,
+      -10,
+      0
+     ]
+    }
+   }
+  },
+  "hurt": {
+   "frames": 3,
+   "loop": false,
+   "durations": [
+    80,
+    120,
+    120
+   ],
+   "tracks": {
+    "wing_back": {
+     "rot": [
+      40,
+      10,
+      0
+     ]
+    },
+    "wing_front": {
+     "rot": [
+      -40,
+      -10,
+      0
+     ]
+    },
+    "body": {
+     "x": [
+      -2,
+      -1,
+      0
+     ],
+     "rot": [
+      -15,
+      -8,
+      0
+     ]
+    }
+   }
+  },
+  "death": {
+   "frames": 5,
+   "loop": false,
+   "durations": [
+    100,
+    100,
+    100,
+    120,
+    300
+   ],
+   "tracks": {
+    "body": {
+     "y": [
+      0,
+      3,
+      6,
+      9,
+      9.6
+     ],
+     "rot": [
+      30,
+      90,
+      150,
+      180,
+      180
+     ]
+    },
+    "wing_back": {
+     "rot": [
+      0,
+      30,
+      60,
+      60,
+      60
+     ]
+    },
+    "wing_front": {
+     "rot": [
+      0,
+      -30,
+      -60,
+      -60,
+      -60
+     ]
+    }
+   }
+  }
+ },
+ "effects": {
+  "flash": "E",
+  "silhouette": "x"
+ }
+}

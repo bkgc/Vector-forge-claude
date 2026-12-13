@@ -1,0 +1,140 @@
+{
+  "name": "forest_sky",
+  "size": [
+    256,
+    144
+  ],
+  "scale": 2,
+  "background": {
+    "depth": 1,
+    "role": "sky",
+    "scene": "forest"
+  },
+  "unity": {
+    "ppu": 16,
+    "pivot": [
+      0.5,
+      0
+    ]
+  },
+  "palette": {
+    "$base": "sweetie16"
+  },
+  "parts": [
+    {
+      "id": "sky",
+      "shapes": [
+        {
+          "type": "gradient",
+          "box": [
+            0,
+            0,
+            256,
+            144
+          ],
+          "colors": [
+            "8",
+            "8",
+            "f",
+            "e",
+            "e"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "stars",
+      "shapes": [
+        {
+          "type": "scatter",
+          "box": [
+            0,
+            4,
+            256,
+            70
+          ],
+          "count": 46,
+          "seed": 4,
+          "fill": "d",
+          "bright": "c",
+          "size": 0.45,
+          "period": 4,
+          "phase": {
+            "values": [
+              0,
+              1,
+              2,
+              3
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "moon",
+      "shapes": [
+        {
+          "type": "circle",
+          "center": [
+            196,
+            30
+          ],
+          "r": 13,
+          "fill": "d@0.18"
+        },
+        {
+          "type": "circle",
+          "center": [
+            196,
+            30
+          ],
+          "r": 9,
+          "fill": "d",
+          "shade": {
+            "dir": "tl",
+            "amount": 0.12
+          }
+        },
+        {
+          "type": "circle",
+          "center": [
+            193,
+            27
+          ],
+          "r": 2,
+          "fill": "e@0.45"
+        },
+        {
+          "type": "circle",
+          "center": [
+            199,
+            33
+          ],
+          "r": 1.4,
+          "fill": "e@0.45"
+        },
+        {
+          "type": "circle",
+          "center": [
+            200,
+            26
+          ],
+          "r": 1,
+          "fill": "e@0.35"
+        }
+      ]
+    }
+  ],
+  "animations": {
+    "twinkle": {
+      "frames": 4,
+      "durations": [
+        260,
+        260,
+        260,
+        260
+      ],
+      "tracks": {}
+    }
+  }
+}
