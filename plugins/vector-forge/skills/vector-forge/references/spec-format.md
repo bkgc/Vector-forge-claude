@@ -261,6 +261,42 @@ Tiles are 16 units; `export_scales` gives the PNG sizes (`[1, 2, 3]` → 16, 32 
 
 Outputs per size: `<name>_<px>[_night]_atlas.png/.json` (kind `scenery_atlas`: each sprite's rectangle, pivot, group and info, `meta.animations`), `<name>_<px>_items_atlas.png/.json`, `<name>_<px>[_night]_<set>_tileset.png/.json` (47 tiles, bitmask lookup, `meta.rule_tiles`), sheets for the far tiles, sky, skyline layers, foreground, animated props and pickups, and the side and top-down demos. Vectors: `<name>_atlas.svg`, `svg/<name>_<piece>.svg` (animated where it moves), item SVGs, tileset and source SVGs, demo SVGs (tiles defined once and reused). Also `<name>[_night]_side_demo.gif` and `<name>_preview.png`.
 
+## Actors (`actor`)
+
+Animated characters, enemies and animals drawn by code, as vectors. No `size` or `parts` at the top level; the palette defaults to `forge`. `actor` is one object or a list. Top-level keys: `name`, `actor`, `palette`, `scale` (1–8, default 2: pixels per unit in the PNGs), `export_scales`, `zoom` (GIF size), `description`.
+
+```jsonc
+{"name": "party", "scale": 2, "actor": [
+  {"name": "knight", "kind": "humanoid", "view": "side", "mirror": true,
+   "size": [40, 40],                       // cell in units, 16..96 (side 40x40, top-down 32x32 by default)
+   "hair": "short",                        // short | long | spiky | bald | ponytail
+   "hat": "helmet", "plume": true,         // none | helmet | hood | wizard | band | horns
+   "weapon": "sword", "shield": true, "cape": true,  // none | sword | axe | spear | staff | dagger | bow | hammer
+   "element": "fire",                      // casts and projectiles: fire ice poison arcane light shadow nature water blood electric
+   "colors": {"top": "c", "metal": "m", "cape": "r"},   // ramp letters, palette keys or #hex per slot
+   "actions": {"IDLE": 10, "RUN": 16, "ATTACK": 7, "HURT": 3,
+               "Finisher": {"frames": 10, "motion": "combo", "fps": 16}},
+   "slash": "vertical",                    // or horizontal (top-down default)
+   "shadow": "separate"},                  // separate | baked | none
+  {"name": "hero", "view": "topdown", "directions": 8, "naming": "action_Direction", "dir_names": "words"},
+  {"name": "Mushroom", "kind": "mushroom", "variant": 0,
+   "actions": {"Idle": 6, "Hit": 3, "Die": 10, "AttackWithStun": {"frames": 10, "motion": "attack_stun"}}},
+  {"name": "deer2", "kind": "animal", "species": "deer", "variant": 1}
+]}
+```
+
+- Humanoid motions: idle, walk, run, jump, attack, attack2, combo, cast, shoot, hurt, stun, dash, block, cheer, death, death_normal. Animal motions: idle, walk, run, attack, hurt, stun, death, special. Mushroom motions: idle, walk, run, attack, combo, hurt, stun, attack_stun, death. Aliases: hit, damage → hurt; die, dead → death; slash → attack; move → walk. Frames 1–32, fps 1–60.
+- Colour slots: skin, hair, top, bottom, boots, metal, accent, wood, cape (humanoids); fur, belly, hoof, horn, beak, tusk, tip (animals); cap, spots, stem, feet, spore (mushroom).
+- Other keys: `portrait` (humanoids, default true), `gif` (default true), `outline` (palette key), `naming` Name-Action | action_Direction | name_action, `dir_names` words (Down, UpRight...) | compass (S, NE...).
+
+Outputs per actor:
+
+- `<actor>_sheet.png` + `.json` + `.svg`: one row per action (and per direction), `meta.actor` with directions, actions (frames, motion, label, loop) and `events`, `meta.unity` with PPU (16 × scale) and pivot.
+- `<actor>_<action>[_<direction>].svg` (self-playing) and `svg/<actor>_<action>_<frame>.svg`.
+- `<actor>_shadow_sheet` (`layer_of`), `<actor>_flash_sheet` (`variant_of`), `<actor>_stunfx_sheet` and, with cast or shoot, `<actor>_projectile_sheet` (fly, impact), each as PNG, JSON and SVG.
+- `strips/<actor>/…png` per action and direction, with `_Shadow` strips; `grids/<actor>_<action>_grid.png`; `gifs/<actor>_<action>.gif`; `<actor>_portrait.png/.svg` and `_portrait_framed.png/.svg`; `x<N>/` sheets for each `export_scales` entry.
+- `<name>_preview.png`: every actor and action on one checkerboard.
+
 ## Kit characters (`vectorforge.py kit`)
 
 `kit` writes an ordinary spec, so everything above applies to it. The pieces live in a 28 x 28 design cell, facing right, with the feet on y = 25.2. Parts: `shadow`, `root` (moves the whole body), `cape` / `hair` (follow with `delay`), `shield`, `arm_back`, `leg_back`, `leg_front`, `body`, `head`, `top`, `weapon`, `arm_front`, `arrow` (bows), `spark` (staves and wands), `smear` (swings). Palette letters (darkest first): skin `K k j`, hair `h H I`, metal `M N O Q`, primary `p P R`, secondary `s S T`, plus `l L` leather, `w` wood, `g G` gold, `b B` bone, `e` ink, `E` off-white, `r` red glow, `y` straw. Change a slot's letters in `palette` to recolour every piece. The written spec keeps the options in `kit`.

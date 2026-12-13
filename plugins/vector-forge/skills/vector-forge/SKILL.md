@@ -157,6 +157,18 @@ Every effect spec gets a `"vfx"` block: `{"blend": "additive" | "normal", "layer
 - **Night is a second pack.** With `night`, every piece is drawn again darker and cooler, except lights (lit windows, flames, lamp glow), which keep their colour.
 - **Props stand in whole tiles** with the pivot at the bottom centre (hanging props at the top centre). Lint warns when art leaves its box.
 
+## Actor rules (characters, enemies and animals drawn by code)
+
+For a whole animated cast without drawing parts by hand, write a spec with an `"actor"` block (one actor or a list); see `examples/actor_side_party.json`, `examples/actor_topdown_hero.json`, `examples/actor_mushroom.json`, `examples/actor_animals.json` and *Actors (`actor`)* in `references/spec-format.md`. Every frame is built from vector pieces (head, torso, limbs, hair, hat, weapon, shield, cape) with gradient shading and an outline, so it stays sharp at any size.
+
+- **Kinds**: `humanoid` (hair, hat, weapon, shield, cape, colour slots), `animal` (bunny, bird, boar, fox, deer, wolf, bear, each with colour variants and a special action such as fly, graze, howl or stand) and `mushroom` (an enemy with stun, a stun attack and a death that ends with the cap on the ground).
+- **Views**: `side` (faces right; `mirror: true` adds the left versions) or `topdown` with 4 or 8 directions. West-facing directions are mirrored from the east ones around the same pivot, so a character never changes shape when it turns.
+- **Actions with their own frame counts**: `actions` is a list or a map such as `{"IDLE": 10, "RUN": 16, "ATTACK": 7}`. Names keep your capitalisation; common words (`hit`, `die`, `slash`) map to motions, and `{"frames", "motion", "label", "fps", "loop"}` gives full control.
+- **The craft is in the motion**: anticipation before attacks, a smear on the swing, a hit frame marked as an event, squash on landing, a knock-back on hurt, a fall that ends low and still inside the cell. Check the GIFs and animated SVGs: a sword should read in one frame and the body should keep its volume.
+- **Layers that stay in sync**: a separate shadow sheet (default; `baked` or `none`), a white hit-flash sheet, a looping stun-stars overlay and, for casters and archers, a projectile with fly and impact clips. All share the cell size and pivot of the main sheet.
+- **Files the way engines and asset packs expect**: an SVG sheet and a self-playing SVG per action and direction, one SVG per frame, PNG strips per action (`Name-Action.png`, `Action_Direction.png` or `name_action`), `_Shadow` strips, grids per action for multi-direction actors, GIFs, and a portrait (plain and framed) in PNG and SVG. `scale` sets the PNG size (default 2: a 40-unit cell is 80 px) and `export_scales` adds more sizes.
+- **Unity**: events in `meta.actor.events` name the frames where a hit lands (`strike`), a projectile leaves (`spawn`), damage is taken (`hit`), a jump leaves or lands (`takeoff`, `ground`) and a stun starts (`stun`).
+
 ## Tracing a picture (`vectorize` and `image`)
 
 - `vectorforge.py vectorize picture.png art/thing.json --colors 8 --size 64` traces a reference into a spec of editable `path` shapes (one per colour, largest first, holes kept), ready to split into parts and animate.

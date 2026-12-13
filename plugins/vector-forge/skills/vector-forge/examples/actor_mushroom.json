@@ -1,0 +1,15 @@
+{
+  "name": "mushroom_pack",
+  "actor": [
+    {
+      "name": "Mushroom",
+      "kind": "mushroom",
+      "actions": {
+        "Idle": 6, "Run": 8, "Attack": 8, "Hit": 3, "Die": 9, "Stun": 6,
+        "AttackWithStun": {"frames": 10, "motion": "attack_stun", "label": "AttackWithStun"},
+        "Combo": {"frames": 12, "motion": "combo"}
+      }
+    },
+    {"name": "Toadstool", "kind": "mushroom", "variant": 1, "actions": {"Idle": 6, "Run": 8, "Attack": 8, "Hit": 3, "Die": 9}}
+  ]
+}

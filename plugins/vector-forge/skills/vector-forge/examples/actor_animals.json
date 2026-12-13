@@ -1,0 +1,13 @@
+{
+  "name": "critters",
+  "actor": [
+    {"kind": "animal", "species": "bunny"},
+    {"kind": "animal", "species": "bird"},
+    {"kind": "animal", "species": "boar"},
+    {"kind": "animal", "species": "fox"},
+    {"name": "deer1", "kind": "animal", "species": "deer", "variant": 0},
+    {"name": "deer2", "kind": "animal", "species": "deer", "variant": 1},
+    {"kind": "animal", "species": "wolf"},
+    {"kind": "animal", "species": "bear", "actions": {"idle": 6, "walk": 8, "attack": 6, "hurt": 3, "stun": 6, "death": 10, "stand": {"frames": 8, "motion": "special"}}}
+  ]
+}
