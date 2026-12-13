@@ -24,7 +24,12 @@ The spec format is the same idea as SpriteForge's (parts, pivots, parents, track
    - `ui_panel.json`, `ui_bar.json` + `ui_bar_fill.json`, `ui_icons.json`, `ui_cursor.json`, `ui_banner.json`: panel, bar frame and fills with a damage trail, an icon set, a bobbing cursor, a title banner with vector text (`¡VICTORIA!`)
    - `vfx_explosion.json`, `vfx_fire.json`, `vfx_slash.json`, `vfx_hit.json`, `vfx_dust.json`, `vfx_particles.json`: effects with white-hot cores, cooling ramps, erosion, rings and particles
 
+   - **Worlds** (backgrounds, tilesets and scenery, see *World rules* below): `bg_sky`, `bg_clouds`, `bg_mountains`, `bg_forest_far`, `bg_forest_near`, `bg_foreground` (one forest scene in parallax layers), `bg_waterfall` and `bg_fireflies` (animated props for those layers), `tileset_grass` (a 47-tile autotile set with 3 variants), `env_props`, `env_village`, `env_farm` (scenery generators: ground, paths, walls, doors, windows, houses with smoke, fences, crops, a pond, trees, rocks and props)
+   - **Kit characters**: `kit_knight`, `kit_wizard`, `kit_archer`, `kit_goblin`, `kit_skeleton`, `kit_farmer`, `kit_custom` and the monsters `kit_slime`, `kit_bat`, `kit_ghost`. Make any other with the kit (below) instead of drawing from zero
+
    `python "<skill dir>/scripts/vectorforge.py" template <kind> art/<name>.json` copies any example as a starting point (`template --list`).
+
+   **Chibi kit.** `vectorforge.py kit art/hero.json --preset knight` writes a complete, animated character spec (idle, walk, walk_left, jump, attack or shoot, hurt, death) from vector pieces. Presets: knight, soldier, warrior, wizard, rogue, archer, princess, viking, goblin, orc, skeleton, elf, dwarf, paladin, cleric, monk, witch, ninja, pirate, farmer, ranger, necromancer, reaper, demon, and the monsters slime, bat, ghost, mushroom, wisp. Mix pieces with `--head --top --body --arms --legs --weapon --shield` and recolour with `--skin --hair --primary --secondary --metal`; `--role enemy` gives attacks a 260 ms wind-up. `kit --list` prints every option. Edit the written spec freely afterwards.
 3. **Render**:
    ```
    python "<skill dir>/scripts/vectorforge.py" render art/<name>.json --out art/<name>
@@ -126,6 +131,61 @@ Every effect spec gets a `"vfx"` block: `{"blend": "additive" | "normal", "layer
 - **Seamless loops** for fire and auras: looping keyframes, cycled `variants`, `"wrap": true` particles.
 - **Secondary particles**: `"particles": {...}` on a part emits dots, streaks or stars that fly out in arcs (`count`, `origin`, `angle`, `speed`, `drag`, `gravity`, `life`, `start`, `colors`, `size`, `floor`, `wrap`, `seed`, `shape`).
 - **Unity**: `"blend": "additive"` imports with the `VectorForge/Additive` material in `<name>_VFX.prefab`. Leave random sparks to Unity's Particle System with sprites from `vfx_particles.json` (*Tools → VectorForge → VFX → Create Spark Particles From Selected Sprite*). *Tools → VectorForge → Create Sorting Layers* adds Background < GroundFX < Characters < VFX < Foreground.
+
+## World rules (backgrounds, tilesets, scenery)
+
+- **Always by pieces.** Build scenery and backgrounds from separate parts, like pieces to assemble: each house, tree, rock, fence, wall and prop is its own part, with more detail per piece. A `background` spec also exports every part and every ridge piece (each tree, cloud, rock) as its own SVG and PNG in `<name>_pieces/`, with positions in `<name>_pieces.json`, so the scene can be re-assembled or rearranged in the engine.
+- **Alive where possible.** Give the scene slow loops: trees and bushes `sway`, water `phase`, chimney `smoke`, lamps `lit`, twinkling stars, fireflies, a waterfall. Loops of 150 ms or more per frame; lint checks it.
+- **Parallax by depth.** `"background": {"depth": 0.7, "scene": "forest", "haze": {"color": "e", "amount": 0.5}, "role": "layer"}`. `depth` goes from 1 (sky) through 0 (the gameplay plane) to -1 (foreground). Farther layers get more haze (lower contrast, closer to the sky colour), fewer details and slower scroll; the foreground is darkest. Lint checks contrast for the depth, the seam when a layer wraps, busy textures behind the action, and, when several layers of one `scene` render together, that there are at least three and that they fade toward the sky.
+- **Seamless layers.** `ridge` and `scatter` wrap sideways, so a layer tiles horizontally with no seam.
+- **Tilesets.** A tileset source is 2 x 3 tiles (`"size": [2T, 3T]`, `"tileset": {"tile": T, "variants": n}`): top-left a thumbnail, top-right the inner corners (a full tile with corner holes), and a 2 x 2 island below. VectorForge cuts it into the 47 blob-autotile cases per variant: `<name>_tileset.png/.svg`, one SVG per tile, `<name>_tileset.json` with the 8-neighbour bitmask lookup and Unity Rule Tile rules, and `<name>_demo.svg` + `<name>_preview.png` with a demo map. Tiles must match at the edges; lint checks the seams.
+- Keep the gameplay plane readable: the characters must stand out from everything behind them.
+
+## Interior rules (rooms, houses, shops)
+
+- **By pieces, like the rest of the world.** An `interior` spec builds a room kit, not a picture: floor tiles, wall strips (top, middle and baseboard rows), a 47-case room border autotile and each piece of furniture as its own sprite and SVG. The demo room only shows how they fit; the engine assembles the real rooms.
+- **Floors and walls tile with no seam.** Every floor pattern wraps on both axes and every wall wraps sideways; give 2–3 `variants` so a large room does not repeat visibly. Floors and walls also get Unity Rule Tile rules.
+- **Furniture stands on its tile.** Props are drawn in 3/4 view inside whole-tile boxes (a double bed is 2 x 2, a single bed, chair or bookshelf 1 x 2) with a soft outline, one light from the top-left and the pivot at the bottom centre. Lint warns when art leaves its box.
+- **Alive where possible.** The clock ticks, plants sway, lamps and the TV glow, the stove burns when `"on": true`, the sink drips, the bath ripples and the window's clouds and curtains drift. Each animated prop gets `frames` sprites, an animated SVG and an entry in `meta.animations`, which the Unity importer turns into a looping clip. Use `"animate": false` to keep one still.
+
+## Scenery rules (level packs: terrain, platforms, sky, city, props, items)
+
+- **A pack of pieces, not a picture.** A `scenery` spec builds everything a level needs as separate sprites: terrain autotiles, platform pieces (left, middle, right, single), pillars and bridges, sky, skyline layers, building facades, props and item icons. The side and top-down demos only show how the pieces fit; the engine assembles the level.
+- **Terrain is a 47-case autotile per theme.** Side-view themes (`spring`, `summer`, `autumn`, `winter`, `lava`, `ice`, `desert`, `dungeon`, `industrial`) get a cap with its own edge (grass blades, leaves, snow, sand, molten crust, metal plate) over a seamless body; `curves: true` adds a rounded version. Top-down themes (`dirt`, `sand`, `water`, `plateau`, `stone`) are patches laid over a grass ground. Every set also gets Unity Rule Tile rules. Lint checks that the full tile repeats with no seam.
+- **Depth by layer.** `background` versions of the side themes are darker and hazier for a back layer; `far` makes a soft distant tile; the sky is a gradient (with a night ramp), the skyline has up to 5 layers fading toward the sky, and the foreground is a dark silhouette strip. Each layer wraps sideways.
+- **Alive where possible.** Trees, bushes, flowers and grass sway, vines and chains swing, torches flicker, street lamps buzz at night, the traffic light cycles green, amber, red, skyline windows switch on and off at night, and coins and gems spin. Each moving piece gets frames in the atlas, an animated SVG and an entry in `meta.animations`.
+- **Night is a second pack.** With `night`, every piece is drawn again darker and cooler, except lights (lit windows, flames, lamp glow), which keep their colour.
+- **Props stand in whole tiles** with the pivot at the bottom centre (hanging props at the top centre). Lint warns when art leaves its box.
+
+## Actor rules (characters, enemies and animals drawn by code)
+
+For a whole animated cast without drawing parts by hand, write a spec with an `"actor"` block (one actor or a list); see `examples/actor_side_party.json`, `examples/actor_topdown_hero.json`, `examples/actor_mushroom.json`, `examples/actor_animals.json` and *Actors (`actor`)* in `references/spec-format.md`. Every frame is built from vector pieces (head, torso, limbs, hair, hat, weapon, shield, cape) with gradient shading and an outline, so it stays sharp at any size.
+
+- **Kinds**: `humanoid` (hair, hat, weapon, shield, cape, colour slots), `animal` (bunny, bird, boar, fox, deer, wolf, bear, each with colour variants and a special action such as fly, graze, howl or stand) and `mushroom` (an enemy with stun, a stun attack and a death that ends with the cap on the ground).
+- **Views**: `side` (faces right; `mirror: true` adds the left versions) or `topdown` with 4 or 8 directions. West-facing directions are mirrored from the east ones around the same pivot, so a character never changes shape when it turns.
+- **Actions with their own frame counts**: `actions` is a list or a map such as `{"IDLE": 10, "RUN": 16, "ATTACK": 7}`. Names keep your capitalisation; common words (`hit`, `die`, `slash`) map to motions, and `{"frames", "motion", "label", "fps", "loop"}` gives full control.
+- **The craft is in the motion**: anticipation before attacks, a smear on the swing, a hit frame marked as an event, squash on landing, a knock-back on hurt, a fall that ends low and still inside the cell. Check the GIFs and animated SVGs: a sword should read in one frame and the body should keep its volume.
+- **Layers that stay in sync**: a separate shadow sheet (default; `baked` or `none`), a white hit-flash sheet, a looping stun-stars overlay and, for casters and archers, a projectile with fly and impact clips. All share the cell size and pivot of the main sheet.
+- **Files the way engines and asset packs expect**: an SVG sheet and a self-playing SVG per action and direction, one SVG per frame, PNG strips per action (`Name-Action.png`, `Action_Direction.png` or `name_action`), `_Shadow` strips, grids per action for multi-direction actors, GIFs, and a portrait (plain and framed) in PNG and SVG. `scale` sets the PNG size (default 2: a 40-unit cell is 80 px) and `export_scales` adds more sizes.
+- **Unity**: events in `meta.actor.events` name the frames where a hit lands (`strike`), a projectile leaves (`spawn`), damage is taken (`hit`), a jump leaves or lands (`takeoff`, `ground`) and a stun starts (`stun`).
+
+## UI kits (a whole kit from one spec)
+
+For a complete game UI on one material and colour system, write a spec with a `"uikit"` block; see `examples/uikit_scifi.json` and *UI kits (`uikit`)* in `references/spec-format.md`. Every section is on by default; `false` turns one off.
+
+- **Pieces**: pill buttons in four states, icon buttons, round buttons, toggles, checkboxes and radios, slanted or capsule bars (frame, fill and pre-filled levels, horizontal and vertical), glowing frames, panels with and without a screen, gems and orbs, shields, crests and winged badges, stars, hearts, LEDs and spinners. All are drawn as shaded vector shapes, so they stay sharp at any size.
+- **Sizes**: pieces are designed at SpriteForge's 1x sizes in units; `scale` (default 4) sets the PNG size, so the default 480x270 reference resolution becomes 1920x1080, and `export_scales` adds more atlases in `x<N>/`.
+- **Alive where it helps**: toggles slide with an ease-out (`turn_on`, `turn_off`), spinners loop, and glowing frames pulse. Each has a sheet, an animated SVG and a GIF.
+- **9-slice**: buttons, bar frames and fills, frames and panels carry borders in the atlas JSON, scaled to the PNG size. Check the stretched tests in the preview.
+
+## Magic VFX (spell packs coloured by element)
+
+For spells, write a spec with a `"magic"` block; see `examples/magic_spells.json` and *Magic (`magic`)* in `references/spec-format.md`.
+
+- **One effect, many elements**: each effect is drawn once as glowing marks, then coloured with each element's ramp, from a dark tint to a white-hot core. Every element row has the same timing and silhouette. Nine elements by default (fire, arcane, ice, nature, earth, wind, spirit, blood, void), plus holy, lightning, poison or your own ramp.
+- **Styles**: one-shots (`pinwheel`, `burst`, `beam`) build up, peak and fade in one clip; phased styles (`vortex`, `portal`, `projectile`) have an `initial` clip, a seamless `loop` and an `end` or `impact`. Keep the loop as long as the spell lives.
+- **Vector bands**: each mark is cut into nested shapes, one per ramp step, so the glow keeps clean cel-shaded bands at any `scale` (default 2) and in the SVGs.
+- **Engine**: the sheets are meant for an additive material on a front layer (`meta.vfx`); check them in the preview and GIFs on a dark background, never on white.
 
 ## Tracing a picture (`vectorize` and `image`)
 

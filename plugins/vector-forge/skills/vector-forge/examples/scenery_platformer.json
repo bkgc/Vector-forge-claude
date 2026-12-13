@@ -1,0 +1,40 @@
+{
+  "name": "meadow",
+  "palette": "forge",
+  "scenery": {
+    "export_scales": [1, 2, 3],
+    "outline": "ink",
+    "side": {
+      "themes": ["spring", "summer", "autumn", "winter", "lava", "ice", "desert", "dungeon"],
+      "curves": true,
+      "platforms": true,
+      "background": [{"name": "bg", "darken": 0.45}, {"name": "violet", "darken": 0.4, "tint": "p2", "amount": 0.45}],
+      "far": true
+    },
+    "sky": {"ramp": ["b1", "b2", "a2", "a3"], "height": 160},
+    "foreground": {"color": "ink"},
+    "props": ["pine", "round_tree", "palm", "bush", "rock", "mushroom", "flowers", "grass_tuft", "beehive",
+              "barrel", "crate", "sign", "fence", "torch", "spikes", "chest", "vine", "chain"],
+    "items": {
+      "sword": ["wood", "bronze", "iron", "gold", "crystal"],
+      "shield": ["wood", "bronze", "iron", "gold", "crystal"],
+      "helmet": ["leather", "bronze", "iron", "gold", "obsidian"],
+      "armor": ["leather", "bronze", "iron", "gold", "obsidian"],
+      "potion": ["red", "blue", "green", "purple", "yellow"],
+      "book": ["crimson", "blue", "green", "purple", "dark"],
+      "chest": ["wood", "iron", "gold", "obsidian"],
+      "gem": ["red", "blue", "green", "purple", "yellow"],
+      "pickaxe": ["wood", "iron", "gold", "crystal"],
+      "axe": ["bronze", "iron", "gold"],
+      "bow": ["wood", "gold"],
+      "staff": ["wood", "obsidian"],
+      "ring": ["bronze", "gold", "crystal"],
+      "key": ["bronze", "iron", "gold"],
+      "scroll": ["white"],
+      "apple": ["red", "green"],
+      "bread": ["bread"],
+      "meat": ["crimson"]
+    },
+    "pickups": ["coin", "gem"]
+  }
+}

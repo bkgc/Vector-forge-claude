@@ -1,0 +1,275 @@
+{
+  "name": "farm",
+  "size": [
+    256,
+    192
+  ],
+  "scale": 2,
+  "background": {
+    "depth": 0,
+    "role": "prop",
+    "seamless": false
+  },
+  "unity": {
+    "ppu": 16,
+    "pivot": [
+      0,
+      0
+    ]
+  },
+  "palette": {
+    "$base": "forge"
+  },
+  "parts": [
+    {
+      "id": "ground",
+      "shapes": [
+        {
+          "type": "ground",
+          "box": [
+            0,
+            0,
+            256,
+            192
+          ],
+          "ramp": [
+            "g2",
+            "g3",
+            "g1"
+          ],
+          "base": 0,
+          "patch": 34,
+          "seed": 4
+        },
+        {
+          "type": "decor",
+          "kind": "tuft",
+          "box": [
+            2,
+            2,
+            254,
+            190
+          ],
+          "count": 50,
+          "spacing": 11,
+          "seed": 3
+        }
+      ]
+    },
+    {
+      "id": "pond",
+      "shapes": [
+        {
+          "type": "water",
+          "box": [
+            12,
+            124,
+            92,
+            178
+          ],
+          "seed": 3,
+          "phase": {
+            "keys": [
+              [
+                0,
+                0
+              ],
+              [
+                1,
+                1
+              ]
+            ],
+            "ease": "linear"
+          }
+        }
+      ]
+    },
+    {
+      "id": "wheat",
+      "shapes": [
+        {
+          "type": "crops",
+          "box": [
+            112,
+            112,
+            172,
+            142
+          ],
+          "plant": "wheat",
+          "sway": {
+            "values": [
+              0,
+              0.8,
+              0,
+              -0.8
+            ]
+          },
+          "seed": 1
+        }
+      ]
+    },
+    {
+      "id": "pumpkins",
+      "shapes": [
+        {
+          "type": "crops",
+          "box": [
+            182,
+            112,
+            248,
+            142
+          ],
+          "plant": "pumpkin",
+          "spacing": 7,
+          "row": 7,
+          "seed": 2
+        }
+      ]
+    },
+    {
+      "id": "carrots",
+      "shapes": [
+        {
+          "type": "crops",
+          "box": [
+            112,
+            152,
+            172,
+            182
+          ],
+          "plant": "carrot",
+          "seed": 3
+        }
+      ]
+    },
+    {
+      "id": "flowers",
+      "shapes": [
+        {
+          "type": "crops",
+          "box": [
+            182,
+            152,
+            248,
+            182
+          ],
+          "plant": "flower",
+          "sway": {
+            "values": [
+              0,
+              0.8,
+              0,
+              -0.8
+            ]
+          },
+          "seed": 4
+        }
+      ]
+    },
+    {
+      "id": "barn",
+      "shapes": [
+        {
+          "type": "building",
+          "box": [
+            130,
+            18,
+            230,
+            90
+          ],
+          "wall_kind": "planks",
+          "wall": [
+            "r0",
+            "r1",
+            "r2",
+            "r3"
+          ],
+          "roof": [
+            "s0",
+            "s1",
+            "s2",
+            "s3"
+          ],
+          "door_width": 14,
+          "door_at": 173,
+          "windows": [
+            142,
+            206
+          ],
+          "arch": false,
+          "seed": 5
+        }
+      ]
+    },
+    {
+      "id": "fence",
+      "shapes": [
+        {
+          "type": "fence",
+          "kind": "rail",
+          "start": [
+            104,
+            104
+          ],
+          "length": 150
+        }
+      ]
+    },
+    {
+      "id": "tree",
+      "shapes": [
+        {
+          "type": "tree",
+          "base": [
+            48,
+            92
+          ],
+          "r": 15,
+          "height": 46,
+          "seed": 11,
+          "sway": {
+            "values": [
+              0,
+              0.8,
+              0,
+              -0.8
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "hay",
+      "shapes": [
+        {
+          "type": "prop",
+          "kind": "sack",
+          "at": [
+            100,
+            72
+          ]
+        },
+        {
+          "type": "prop",
+          "kind": "crate",
+          "at": [
+            114,
+            74
+          ]
+        }
+      ]
+    }
+  ],
+  "animations": {
+    "breeze": {
+      "frames": 4,
+      "durations": [
+        250,
+        250,
+        250,
+        250
+      ],
+      "tracks": {}
+    }
+  }
+}

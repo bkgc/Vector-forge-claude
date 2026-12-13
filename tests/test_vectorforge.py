@@ -22,6 +22,13 @@ sys.path.insert(0, os.path.join(SKILL, "scripts"))
 import vectorforge as vf  # noqa: E402
 import vfcore as vc  # noqa: E402
 import vftrace  # noqa: E402
+import vfenv  # noqa: E402
+import vfkit  # noqa: E402
+import vfinterior  # noqa: E402
+import vfscene  # noqa: E402
+import vfactor  # noqa: E402
+import vfui  # noqa: E402
+import vfmagic  # noqa: E402
 from PIL import Image  # noqa: E402
 
 EXAMPLES = sorted(glob.glob(os.path.join(SKILL, "examples", "*.json")))
@@ -213,7 +220,7 @@ class Spec(unittest.TestCase):
 
 class Examples(unittest.TestCase):
     def test_every_example_renders_clean(self):
-        self.assertGreaterEqual(len(EXAMPLES), 20)
+        self.assertGreaterEqual(len(EXAMPLES), 40)
         tmp = tempfile.mkdtemp()
         for p in EXAMPLES:
             name = os.path.splitext(os.path.basename(p))[0]
@@ -223,7 +230,695 @@ class Examples(unittest.TestCase):
                     self.assertTrue(res["lint"], f"{name}: {LINT_EXPECTED[name]}")
                 else:
                     self.assertEqual(res["lint"], [], f"{name} lint: {res['lint']}")
-                self.assertTrue(os.path.exists(os.path.join(tmp, name, f"{res['name']}_sheet.svg")))
+                main = res["svg"] if isinstance(res.get("svg"), str) else os.path.join(tmp, name, f"{res['name']}_sheet.svg")  # tilesets write an atlas
+                self.assertTrue(os.path.exists(main))
+
+
+class Environments(unittest.TestCase):
+    """Backgrounds by layers and pieces, tilesets, scenery generators (vfenv, vfgen)."""
+
+    def test_blob_masks(self):
+        self.assertEqual(len(vfenv.BLOB_MASKS), 47)
+        self.assertEqual(vfenv.reduce_mask(255), 255)
+        self.assertEqual(vfenv.reduce_mask(2), 0)            # a corner alone does not count
+        self.assertEqual(vfenv.reduce_mask(1 | 2 | 4), 7)    # ... it does between its two edges
+
+    def test_tileset(self):
+        tmp = tempfile.mkdtemp()
+        res = vf.render(os.path.join(SKILL, "examples", "tileset_grass.json"), tmp)
+        self.assertEqual(res["lint"], [])
+        meta = read_json(res["json"])
+        self.assertEqual(len(meta["tiles"]), 47 * 3)
+        lookup = meta["meta"]["lookup"]
+        self.assertEqual(len(lookup), 256)
+        self.assertTrue(all(0 <= i < 47 for i in lookup.values()))
+        self.assertTrue(meta["meta"]["rule_tiles"])
+        for t in meta["tiles"][:5]:
+            self.assertTrue(os.path.exists(os.path.join(tmp, t["svg"])))
+
+    def test_background_pieces_and_wrap(self):
+        tmp = tempfile.mkdtemp()
+        res = vf.render(os.path.join(SKILL, "examples", "bg_forest_far.json"), tmp)
+        self.assertEqual(res["lint"], [])
+        d = res["pieces"] if isinstance(res["pieces"], str) else None
+        pj = d if d and d.endswith(".json") else glob.glob(os.path.join(tmp, "*_pieces", "*_pieces.json"))[0]
+        info = read_json(pj)
+        self.assertGreaterEqual(len(info["pieces"]), 5)      # the layer plus each tree as its own piece
+        for pc in info["pieces"]:
+            self.assertTrue(os.path.exists(os.path.join(os.path.dirname(pj), pc["png"])))
+        # the layer tiles horizontally: its left and right columns match
+        meta = read_json(tmp, res["name"] + "_sheet.json")
+        f = meta["frames"][0]["frame"]
+        im = load(tmp, res["name"] + "_sheet.png").crop((f["x"], f["y"], f["x"] + f["w"], f["y"] + f["h"]))
+        left = [im.getpixel((0, y))[3] for y in range(im.height)]
+        right = [im.getpixel((im.width - 1, y))[3] for y in range(im.height)]
+        self.assertLess(sum(abs(a - b) for a, b in zip(left, right)) / len(left), 24)
+
+    def test_haze_moves_colours_toward_the_sky(self):
+        d = spec(name="hz", background={"depth": 0.5, "haze": {"color": "c", "amount": 0.5}})
+        res, out = render_dict(d)
+        im = load(out, "hz_sheet.png")
+        r, g, b, a = im.getpixel((im.width // 2, im.height // 2))
+        want = [(int(x, 16) + int(y, 16)) / 2 for x, y in (("29", "f4"), ("36", "f4"), ("6f", "f4"))]
+        for got, w in zip((r, g, b), want):
+            self.assertAlmostEqual(got, w, delta=6)
+
+    def test_every_generator_has_an_example(self):
+        text = ""
+        for p in EXAMPLES:
+            with open(p, encoding="utf-8") as f:
+                text += f.read()
+        for kind in vf.GENERATOR_SHAPES:
+            with self.subTest(kind=kind):
+                self.assertIn(f'"type": "{kind}"', text)
+
+
+class Interiors(unittest.TestCase):
+    """Rooms by pieces: floors, walls, room border autotile and furniture, with animated props (vfinterior)."""
+
+    def test_home_example(self):
+        tmp = tempfile.mkdtemp()
+        res = vf.render(os.path.join(SKILL, "examples", "interior_home.json"), tmp)
+        self.assertEqual(res["lint"], [])
+        self.assertEqual(res["sizes"], [16, 32, 64])
+        for want in ("prop_clock", "prop_plant", "prop_window", "prop_floor_lamp", "prop_stove"):
+            self.assertIn(want, res["animations"])
+        doc = read_json(tmp, "home_32_atlas.json")
+        names = {sp["name"] for sp in doc["sprites"]}
+        self.assertIn("home_32_prop_bed", names)
+        self.assertIn("home_32_prop_clock_f1", names)
+        bed = next(sp for sp in doc["sprites"] if sp["name"] == "home_32_prop_bed")
+        self.assertEqual(bed["pivot"], [0.5, 0.0])
+        self.assertEqual((bed["w"], bed["h"]), (64, 64))            # a double bed is 2 x 2 tiles
+        kinds = {rt["kind"] for rt in doc["meta"]["rule_tiles"]}
+        self.assertEqual(kinds, {"floor", "wall"})
+        clock = next(a for a in doc["meta"]["animations"] if a["name"] == "prop_clock")
+        self.assertEqual(len(clock["sprites"]), 8)
+        self.assertTrue(all(n in names for n in clock["sprites"]))
+        with Image.open(os.path.join(tmp, "home_32_atlas.png")) as im:
+            self.assertEqual(im.size, (doc["meta"]["size"]["w"], doc["meta"]["size"]["h"]))
+            for sp in doc["sprites"]:
+                self.assertLessEqual(sp["x"] + sp["w"], im.width)
+                self.assertLessEqual(sp["y"] + sp["h"], im.height)
+        border = read_json(tmp, "home_32_border_tileset.json")
+        self.assertEqual(len(border["tiles"]), 47)
+        self.assertEqual(len(border["meta"]["lookup"]), 256)
+        for t in border["tiles"][:3]:
+            self.assertTrue(os.path.exists(os.path.join(tmp, t["svg"])))
+        with open(os.path.join(tmp, "svg", "home_prop_clock.svg"), encoding="utf-8") as f:
+            self.assertIn("<animate", f.read())                     # the clock ticks in its own SVG
+        with open(os.path.join(tmp, "home_demo.svg"), encoding="utf-8") as f:
+            demo = f.read()
+        self.assertIn("<use ", demo)                                # each tile is drawn once and reused
+        self.assertIn("<animate", demo)
+        self.assertLess(len(demo), 2_000_000)
+        self.assertTrue(os.path.exists(res["gif"]))
+
+    def test_every_floor_wall_and_prop(self):
+        pal = vf.build_palette("forge")
+        col = lambda c: vf.color(pal, c)  # noqa: E731
+        ramp = [col(c) for c in ("d0", "d1", "d2", "d3")]
+        for kind in vfinterior.FLOORS:
+            with self.subTest(floor=kind):
+                im = vc.rasterize(vfinterior.floor_nodes(kind, ramp), 16, 16, 32, 32)
+                self.assertEqual(im.getbbox(), (0, 0, 32, 32))      # covers the whole tile
+                self.assertEqual(min(a for *_, a in im.getdata()), 255)
+        for kind in vfinterior.WALLS:
+            with self.subTest(wall=kind):
+                im = vc.rasterize(vfinterior.wall_nodes(kind, ramp, 3), 16, 48, 16, 48)
+                self.assertEqual(im.getbbox(), (0, 0, 16, 48))
+        ol = col("m0")
+        pieces = []
+        for kind in vfinterior.PROPS:
+            w, h = vfinterior.prop_size(kind, {})
+            for t in (0.0, 0.5):
+                nodes = vfinterior.prop_nodes(kind, {"on": True}, col, ol, t)
+                pieces.append(vfinterior.Piece(f"prop_{kind}", [nodes], w * 16, h * 16, "props", kind))
+                with self.subTest(prop=kind, t=t):
+                    im = vc.rasterize(nodes, w * 16, h * 16, w * 32, h * 32)
+                    self.assertIsNotNone(im.getbbox())
+        self.assertEqual(vfinterior.lint_interior(pieces), [])
+
+    def test_floors_are_seamless(self):
+        pal = vf.build_palette("forge")
+        ramp = [vf.color(pal, c) for c in ("s0", "s1", "s2", "s3")]
+
+        def col_diff(im, a, b, horizontal=True):
+            px = im.load()
+            n = im.width if not horizontal else im.height
+            tot = 0
+            for i in range(n):
+                p, q = (px[a, i], px[b, i]) if horizontal else (px[i, a], px[i, b])
+                tot += sum(abs(p[c] - q[c]) for c in range(3))
+            return tot / n
+
+        for kind in vfinterior.FLOORS:
+            with self.subTest(floor=kind):
+                im = vc.rasterize(vfinterior.floor_nodes(kind, ramp, 3), 16, 16, 64, 64)
+                inner = max(col_diff(im, x, x + 1) for x in range(63))
+                inner_y = max(col_diff(im, y, y + 1, False) for y in range(63))
+                # the wrap-around seam is no harsher than the strongest edge inside the tile
+                self.assertLessEqual(col_diff(im, 63, 0), inner + 1)
+                self.assertLessEqual(col_diff(im, 63, 0, False), inner_y + 1)
+
+    def test_animation_moves_and_still_props_stay(self):
+        pal = vf.build_palette("forge")
+        col = lambda c: vf.color(pal, c)  # noqa: E731
+        ol = col("m0")
+        a = vc.rasterize(vfinterior.prop_nodes("clock", {}, col, ol, 0.0), 16, 16, 64, 64)
+        b = vc.rasterize(vfinterior.prop_nodes("clock", {}, col, ol, 0.25), 16, 16, 64, 64)
+        self.assertNotEqual(a.tobytes(), b.tobytes())
+        a = vc.rasterize(vfinterior.prop_nodes("plant", {"animate": False}, col, ol, 0.0), 16, 32, 32, 64)
+        b = vc.rasterize(vfinterior.prop_nodes("plant", {"animate": False}, col, ol, 0.25), 16, 32, 32, 64)
+        self.assertEqual(a.tobytes(), b.tobytes())
+        self.assertFalse(vfinterior.prop_animated("stove", {}))      # a stove burns only when it is on
+        self.assertTrue(vfinterior.prop_animated("stove", {"on": True}))
+
+    def test_wall_rule_tile(self):
+        rt = vfinterior.wall_rule_tile("w", ["r0", "r1", "r2"], "fill")
+        self.assertEqual(rt["default"], "fill")
+        self.assertEqual(rt["rules"][0]["neighbors"], [0, 1, 2])    # top row: nothing of this wall above
+        self.assertEqual(rt["rules"][1]["neighbors"], [0, -1, 2])   # baseboard: nothing below
+        self.assertEqual(rt["rules"][2]["neighbors"], [0, 1, 1, 0, 2, 2])
+
+    def test_bad_interiors(self):
+        bad = [
+            {"props": {"x": {"kind": "spaceship"}}},
+            {"floors": {"f": {"pattern": "lava", "ramp": ["d1"]}}},
+            {"floors": {"f": {"pattern": "planks"}}},
+            {"walls": {"w": {"ramp": ["n1"], "rows": 9}}},
+            {"export_scales": [0], "props": {"bed": {}}},
+            {"frames": 1, "props": {"bed": {}}},
+            {"props": {"bed": {"color": ["nope"]}}},
+            {"props": {"bed": {"tiles": [2, 2]}}},
+            {"wall": {}},
+            {},
+        ]
+        for i, it in enumerate(bad):
+            with self.subTest(case=i), self.assertRaises(vf.SpecError):
+                vfinterior.validate_interior({"name": "x", "palette": "forge", "interior": it})
+
+
+class Scenery(unittest.TestCase):
+    """Level packs by pieces: terrain autotiles, platforms, sky and skyline, facades, living props, items (vfscene)."""
+
+    def test_city_example(self):
+        tmp = tempfile.mkdtemp()
+        res = vf.render(os.path.join(SKILL, "examples", "scenery_city.json"), tmp)
+        self.assertEqual(res["lint"], [])
+        self.assertEqual(res["sizes"], [16, 32, 48])
+        doc = read_json(tmp, "town_32_atlas.json")
+        self.assertEqual(doc["meta"]["kind"], "scenery_atlas")
+        names = {sp["name"] for sp in doc["sprites"]}
+        for want in ("town_32_facade_brick_window", "town_32_prop_bench", "town_32_platform_rust_left",
+                     "town_32_skyline1_building1"):
+            self.assertIn(want, names)
+        light = next(a for a in doc["meta"]["animations"] if a["name"] == "prop_traffic_light")
+        self.assertEqual(len(light["sprites"]), 8)                   # green, amber, red, held
+        self.assertTrue(all(n in names for n in light["sprites"]))
+        self.assertNotIn("prop_lamp", [a["name"] for a in doc["meta"]["animations"]])  # a lamp buzzes at night
+        night = read_json(tmp, "town_32_night_atlas.json")
+        self.assertEqual(night["meta"]["lighting"], "night")
+        self.assertIn("prop_lamp", [a["name"] for a in night["meta"]["animations"]])
+        lamp = next(sp for sp in night["sprites"] if sp["name"] == "town_32_night_prop_lamp")
+        self.assertEqual((lamp["w"], lamp["h"], lamp["pivot"]), (32, 96, [0.5, 0.0]))
+        with Image.open(os.path.join(tmp, "town_32_atlas.png")) as im:
+            self.assertEqual(im.size, (doc["meta"]["size"]["w"], doc["meta"]["size"]["h"]))
+        ts = read_json(tmp, "town_48_side_rust_tileset.json")
+        self.assertEqual(len(ts["tiles"]), 47)
+        self.assertEqual(len(ts["meta"]["lookup"]), 256)
+        self.assertEqual(ts["meta"]["scenery"]["theme"], "rust")
+        self.assertTrue(ts["meta"]["rule_tiles"])
+        with open(os.path.join(tmp, ts["meta"]["svg"]), encoding="utf-8") as f:
+            svg = f.read()
+        self.assertIn("<use ", svg)                                  # the source is drawn once and reused
+        self.assertLess(len(svg), 600_000)
+        top = read_json(tmp, "town_16_top_water_curves_tileset.json")
+        self.assertEqual(top["meta"]["scenery"]["over"], "ground_grass")
+        sky = read_json(tmp, "town_16_night_skyline2_sheet.json")
+        self.assertEqual(sky["meta"]["frameTags"][0]["to"], 3)       # night windows switch on and off
+        with open(os.path.join(tmp, "town_side_demo.svg"), encoding="utf-8") as f:
+            demo = f.read()
+        self.assertIn("<animate", demo)
+        self.assertLess(len(demo), 3_000_000)
+        self.assertTrue(os.path.exists(res["gif"]))
+        self.assertTrue(os.path.exists(os.path.join(tmp, "town_48_night_side_demo.png")))
+
+    def test_platformer_example(self):
+        tmp = tempfile.mkdtemp()
+        res = vf.render(os.path.join(SKILL, "examples", "scenery_platformer.json"), tmp)
+        self.assertEqual(res["lint"], [])
+        items = read_json(tmp, "meadow_32_items_atlas.json")
+        self.assertEqual(items["meta"]["kind"], "item_atlas")
+        sword = next(sp for sp in items["sprites"] if sp["name"] == "meadow_32_item_sword_gold")
+        self.assertEqual((sword["shape"], sword["material"], sword["w"]), ("sword", "gold", 32))
+        pk = read_json(tmp, "meadow_16_pickups_sheet.json")
+        self.assertEqual([(t["name"], t["to"] - t["from"] + 1) for t in pk["meta"]["frameTags"]], [("coin", 8), ("gem", 8)])
+        vine = read_json(tmp, "meadow_16_prop_vine_sheet.json")
+        self.assertEqual(vine["meta"]["frameTags"][0]["name"], "swing")
+        self.assertEqual(vine["meta"]["unity"]["pivot"], [0.5, 1.0])  # hangs from the ceiling
+        bg = read_json(tmp, "meadow_16_side_spring_curves_violet_tileset.json")
+        self.assertEqual(bg["meta"]["scenery"]["layer"], "background")
+        with open(os.path.join(tmp, "svg", "meadow_prop_palm.svg"), encoding="utf-8") as f:
+            self.assertIn("<animate", f.read())
+
+    def test_every_prop_facade_and_item(self):
+        pal = vf.build_palette("forge")
+        col = lambda c: vf.color(pal, c)  # noqa: E731
+        ol = col("ink")
+        B = vfscene.Build()
+        for kind, (w, h, _) in vfscene.SIDE_PROPS.items():
+            for night in (False, True):
+                with self.subTest(prop=kind, night=night):
+                    nodes = vfscene.prop_nodes(kind, col, ol, {}, 0.0, night)
+                    self.assertIsNotNone(vc.rasterize(nodes, w * 16, h * 16, w * 32, h * 32).getbbox())
+                    frames, fps = vfscene.prop_motion_frames(kind, col, ol, {}, night)
+                    if frames:
+                        a, b = (vc.rasterize(f, w * 16, h * 16, w * 32, h * 32).tobytes() for f in frames[:2])
+                        moving = len({vc.rasterize(f, w * 16, h * 16, w * 16, h * 16).tobytes() for f in frames})
+                        self.assertGreater(moving, 1, "an animated prop has to move")
+                        B.pieces.append(vfscene.Piece(f"prop_{kind}", frames, w * 16, h * 16, "props",
+                                                      {"kind": kind, "place": "ground"}, fps))
+        for kind in ("pine", "palm", "vine", "torch", "lamp", "traffic_light"):
+            self.assertIn(kind, vfscene.PROP_MOTIONS)
+        self.assertEqual(vfscene.lint_scenery(B, vfscene.Rasters()), [])
+        for m in vfscene.FACADES:
+            for piece in vfscene.FACADE_PIECES:
+                with self.subTest(facade=m, piece=piece):
+                    im = vc.rasterize(vfscene.facade_nodes(m, piece, col, ol), 16, 16, 32, 32)
+                    self.assertIsNotNone(im.getbbox())
+        for shape in vfscene.ITEM_SHAPES:
+            for mat in vfscene.ITEM_MATERIALS:
+                with self.subTest(item=shape, material=mat):
+                    im = vc.rasterize(vfscene.item_nodes(shape, mat, col, ol), 16, 16, 32, 32)
+                    bb = im.getbbox()
+                    self.assertIsNotNone(bb)
+                    self.assertGreater((bb[2] - bb[0]) * (bb[3] - bb[1]), 200)
+
+    def test_every_theme_tiles_cleanly(self):
+        sides = list(vfscene.SIDE_THEMES)
+        tops = list(vfscene.TOP_THEMES)
+        d = {"name": "all", "palette": "forge",
+             "scenery": {"export_scales": [1], "outline": "ink", "side": {"themes": sides, "curves": True},
+                         "topdown": {"themes": tops, "curves": True}}}
+        B = vfscene.build_scenery(d, vf.HELPERS)
+        self.assertEqual(len(B.tilesets), 2 * (len(sides) + len(tops)))
+        self.assertEqual(vfscene.lint_scenery(B, vfscene.Rasters()), [])
+        R = vfscene.Rasters()
+        full = max(vfenv.BLOB_MASKS)
+        for ts in B.tilesets:
+            with self.subTest(set=ts.name):
+                im = R.tile(ts, full, 2)
+                self.assertEqual(min(a for *_, a in im.getdata()), 255)  # a full tile covers the whole square
+                self.assertNotEqual(im.tobytes(), R.tile(ts, 0, 2).tobytes())
+
+    def test_night_keeps_lights(self):
+        pal = vf.build_palette("forge")
+        col = lambda c: vf.color(pal, c)  # noqa: E731
+        ol = col("ink")
+        day = vc.rasterize(vfscene.facade_nodes("brick", "window_lit", col, ol), 16, 16, 32, 32)
+        night = vc.rasterize(vfscene.night_nodes(vfscene.facade_nodes("brick", "window_lit", col, ol, True)),
+                             16, 16, 32, 32)
+        self.assertEqual(day.getpixel((12, 12)), night.getpixel((12, 12)))   # the lit room stays bright
+        self.assertLess(sum(night.getpixel((1, 30))[:3]), sum(day.getpixel((1, 30))[:3]))  # the wall gets darker
+
+    def test_bad_scenery(self):
+        bad = [
+            {"side": {"themes": ["moon"]}},
+            {"side": {"themes": [{"x": {"cap": ["g1"]}}]}},
+            {"side": {"themes": [{"spring": {"pattern": "lava"}}]}},
+            {"topdown": {"themes": [{"hill": {"base": "dirt", "edge": "fence"}}]}},
+            {"sky": {"ramp": ["b1"]}},
+            {"skyline": {"layers": 9}},
+            {"props": ["spaceship"]},
+            {"props": ["bush", "bush"]},
+            {"items": {"sword": ["paper"]}},
+            {"items": {"laser": ["gold"]}},
+            {"pickups": ["heart"]},
+            {"facades": ["cardboard"]},
+            {"export_scales": [0], "props": ["bush"]},
+            {"tile": 32, "props": ["bush"]},
+            {"props": ["bush"], "outline": "nope"},
+            {"sky": {"ramp": ["b1", "b2"]}, "colour": 1},
+            {},
+        ]
+        for i, sc in enumerate(bad):
+            with self.subTest(case=i), self.assertRaises(vf.SpecError):
+                vfscene.validate_scenery({"name": "x", "palette": "forge", "scenery": sc}, vf.HELPERS)
+
+
+class Actors(unittest.TestCase):
+    """Procedural characters, animals and mushrooms drawn as vectors (vfactor)."""
+
+    def test_side_party_example(self):
+        tmp = tempfile.mkdtemp()
+        res = vf.render(os.path.join(SKILL, "examples", "actor_side_party.json"), tmp)
+        self.assertEqual(res["lint"], [])
+        self.assertEqual(set(res["actors"]), {"knight", "mage", "archer"})
+        doc = read_json(tmp, "knight_sheet.json")
+        tags = {t["name"]: t for t in doc["meta"]["frameTags"]}
+        self.assertEqual(tags["RUN_Right"]["to"] - tags["RUN_Right"]["from"] + 1, 16)   # per-action frame counts
+        self.assertFalse(tags["ATTACK_Right"]["loop"])
+        self.assertTrue(tags["IDLE_Left"]["loop"])
+        self.assertEqual(doc["meta"]["cell"], {"w": 80, "h": 80})                       # 40 units at scale 2
+        self.assertEqual(doc["meta"]["unity"]["ppu"], 32)
+        self.assertIn("strike", {e["name"] for e in doc["meta"]["actor"]["events"]["ATTACK_Right"]})
+        self.assertEqual(read_json(tmp, "knight_flash_sheet.json")["meta"]["variant_of"], "knight")
+        self.assertEqual(read_json(tmp, "knight_shadow_sheet.json")["meta"]["layer_of"], "knight")
+        self.assertEqual(read_json(tmp, "mage_projectile_sheet.json")["meta"]["cell"], {"w": 32, "h": 32})
+        for f in ("knight_sheet.svg", "knight_IDLE_Right.svg", "svg/knight_RUN_Left_3.svg", "knight_portrait.svg",
+                  "knight_portrait_framed.png", "strips/knight/Knight-RUN-Left.png",
+                  "strips/knight/Knight-Death-Right_Shadow.png", "grids/knight_combo_grid.png",
+                  "gifs/archer_shoot.gif", "knight_stunfx_sheet.png"):
+            self.assertTrue(os.path.exists(os.path.join(tmp, f)), f)
+        with open(os.path.join(tmp, "knight_IDLE_Right.svg"), encoding="utf-8") as fh:
+            svg = fh.read()
+        self.assertIn("<animate", svg)
+        self.assertIn("Gradient", svg)                                          # shaded parts, not flat fills
+        with Image.open(os.path.join(tmp, "knight_portrait_framed.png")) as im:
+            self.assertEqual(im.size, (104, 104))
+
+    def test_mirror_shares_the_pivot(self):
+        pal = vf.build_palette("forge")
+        col = lambda c: vf.color(pal, c)  # noqa: E731
+        A = vfactor.resolve({"name": "k", "mirror": True, "weapon": "sword"}, {"name": "k"}, col)
+        right, _, _, _ = vfactor.render_frame(A, "E", "idle", 0, 6)
+        left, _, _, _ = vfactor.render_frame(A, "W", "idle", 0, 6)
+        r = vc.nodes_bbox(right)
+        l_ = vc.nodes_bbox(left)
+        c = A["cx"] + 0.5
+        self.assertAlmostEqual(r[0] - c, c - l_[2], places=6)
+        self.assertAlmostEqual(r[3], l_[3], places=6)
+
+    def test_topdown_and_animals(self):
+        tmp = tempfile.mkdtemp()
+        res = vf.render(os.path.join(SKILL, "examples", "actor_topdown_hero.json"), tmp)
+        doc = read_json(tmp, "hero_sheet.json")
+        self.assertEqual(len(doc["meta"]["actor"]["directions"]), 8)
+        self.assertEqual(len(doc["meta"]["frameTags"]), 8 * 8)
+        self.assertTrue(os.path.exists(os.path.join(tmp, "strips", "hero", "Walk_UpLeft.png")))
+        self.assertEqual(len(res["grids"]), 8)
+        tmp2 = tempfile.mkdtemp()
+        res = vf.render(os.path.join(SKILL, "examples", "actor_animals.json"), tmp2)
+        self.assertEqual(len(res["actors"]), 8)
+        bear = read_json(tmp2, "bear_sheet.json")
+        self.assertEqual(bear["meta"]["actor"]["species"], "bear")
+        self.assertIn("stand", {t["name"] for t in bear["meta"]["frameTags"]})
+        self.assertFalse(os.path.exists(os.path.join(tmp2, "bear_portrait.png")))   # portraits are for humanoids
+        tmp3 = tempfile.mkdtemp()
+        vf.render(os.path.join(SKILL, "examples", "actor_mushroom.json"), tmp3)
+        shroom = read_json(tmp3, "Mushroom_sheet.json")
+        events = [e["name"] for evs in shroom["meta"]["actor"]["events"].values() for e in evs]
+        self.assertIn("stun", events)
+        self.assertFalse([f for f in os.listdir(tmp3) if "projectile" in f])
+
+    def test_every_rig_draws_inside_its_cell(self):
+        pal = vf.build_palette("forge")
+        col = lambda c: vf.color(pal, c)  # noqa: E731
+        cases = [{"name": n, "kind": "animal", "species": n} for n in vfactor.SPECIES]
+        cases.append({"name": "m", "kind": "mushroom", "variant": 2})
+        cases += [{"name": "h", "view": "topdown", "directions": 4, "weapon": w, "hat": h, "hair": hr}
+                  for w, h, hr in (("axe", "horns", "spiky"), ("spear", "hood", "long"), ("hammer", "band", "bald"),
+                                   ("dagger", "none", "ponytail"))]
+        for a in cases:
+            with self.subTest(actor=a["name"]):
+                A = vfactor.resolve(a, {"name": "x"}, col)
+                for act in A["actions"]:
+                    for i in range(act["frames"]):
+                        fr, sh, _, _ = vfactor.render_frame(A, A["dirs"][0], act["motion"], i, act["frames"])
+                        self.assertTrue(fr)
+                        x0, y0, x1, y1 = vc.nodes_bbox(fr)
+                        self.assertGreater(x1, x0)
+                        self.assertLess(y0, A["gy"])
+
+    def test_export_scales_and_baked_shadow(self):
+        d = {"name": "duo", "scale": 1, "export_scales": [3],
+             "actor": {"name": "rogue", "shadow": "baked", "weapon": "dagger", "actions": {"idle": 2, "attack": 4},
+                       "portrait": False, "gif": False}}
+        res, out = render_dict(d)
+        self.assertEqual(res["actors"]["rogue"]["cell_px"], [40, 40])
+        self.assertTrue(os.path.exists(os.path.join(out, "x3", "rogue_sheet.png")))
+        with Image.open(os.path.join(out, "x3", "rogue_sheet.png")) as im:
+            self.assertEqual(im.size, (4 * 120, 2 * 120))
+        self.assertFalse(os.path.exists(os.path.join(out, "rogue_shadow_sheet.png")))
+        self.assertFalse(os.path.exists(os.path.join(out, "gifs")))
+
+    def test_bad_actor(self):
+        bad = [
+            {"kind": "robot"},
+            {"kind": "animal", "species": "cat"},
+            {"kind": "animal", "species": "bird", "variant": 7},
+            {"kind": "animal", "species": "fox", "view": "topdown"},
+            {"view": "topdown", "directions": 6},
+            {"view": "side", "directions": 4},
+            {"hat": "crown"},
+            {"weapon": "laser"},
+            {"actions": {"fly": 4}},
+            {"actions": {"idle": 40}},
+            {"colors": {"top": "nope"}},
+            {"size": [8, 8]},
+            {"shadow": "soft"},
+            {"wings": True},
+        ]
+        for i, a in enumerate(bad):
+            with self.subTest(case=i), self.assertRaises(vf.SpecError):
+                vfactor.validate({"name": "x", "actor": a}, vf.HELPERS)
+        for extra in ({"scale": 0}, {"export_scales": [20]}, {"tiles": 1}):
+            with self.subTest(extra=extra), self.assertRaises(vf.SpecError):
+                vfactor.validate(dict({"name": "x", "actor": {}}, **extra), vf.HELPERS)
+
+
+class UIKit(unittest.TestCase):
+    """A whole UI kit from one spec, drawn as vectors (vfui)."""
+
+    def test_scifi_example(self):
+        tmp = tempfile.mkdtemp()
+        res = vf.render(os.path.join(SKILL, "examples", "uikit_scifi.json"), tmp)
+        self.assertEqual(res["lint"], [])
+        doc = read_json(tmp, "scifi_ui_atlas.json")
+        self.assertEqual(doc["meta"]["kind"], "ui_kit")
+        self.assertEqual(doc["meta"]["scale"], 4)
+        self.assertEqual(doc["meta"]["ui"]["reference_resolution"], [1920, 1080])
+        sprites = {s["name"]: s for s in doc["sprites"]}
+        self.assertEqual(len(sprites), res["pieces"])
+        b = sprites["scifi_ui_button_steel_32x12_normal"]
+        self.assertEqual((b["w"], b["h"]), (128, 48))
+        self.assertEqual(b["border"], [24, 16, 24, 12])                   # L, B, R, T at 4 px per unit
+        self.assertEqual(b["nine_slice"], [24, 12, 24, 16])
+        for nm in ("icon_dark_close_pressed", "round_red_normal", "toggle_bronze_on", "radio_on", "bar_h_frame",
+                   "bar_v_green_50", "frame_purple_32", "panel_steel_screen", "gem_blue_up", "orb_green",
+                   "badge_crest_wings_yellow", "star_half", "heart_full", "led_red_off", "spinner_petals_white"):
+            self.assertIn(f"scifi_ui_{nm}", sprites)
+            self.assertTrue(os.path.exists(os.path.join(tmp, "svg", f"scifi_ui_{nm}.svg")), nm)
+            self.assertTrue(os.path.exists(os.path.join(tmp, "pieces", f"scifi_ui_{nm}.png")), nm)
+        tg = read_json(tmp, "scifi_ui_toggle_steel_sheet.json")
+        self.assertEqual({t["name"]: t["loop"] for t in tg["meta"]["frameTags"]}, {"turn_on": False, "turn_off": False})
+        sp = read_json(tmp, "scifi_ui_spinner_dots_white_sheet.json")
+        self.assertEqual(sp["meta"]["frameTags"][0]["to"], 11)
+        self.assertTrue(sp["meta"]["frameTags"][0]["loop"])
+        with open(os.path.join(tmp, "scifi_ui_frame_cyan_16_pulse.svg"), encoding="utf-8") as f:
+            self.assertIn("<animate", f.read())
+        with open(os.path.join(tmp, "scifi_ui_atlas.svg"), encoding="utf-8") as f:
+            self.assertIn("Gradient", f.read())
+        self.assertTrue(os.path.exists(os.path.join(tmp, "gifs", "scifi_ui_spinner_segments_white_spin.gif")))
+        with Image.open(os.path.join(tmp, "scifi_ui_atlas.png")) as im:
+            self.assertEqual(im.size, (doc["meta"]["size"]["w"], doc["meta"]["size"]["h"]))
+
+    def test_export_scales_and_sections(self):
+        d = {"name": "mini", "scale": 2, "export_scales": [1],
+             "uikit": {"materials": ["steel"], "colors": ["red"], "buttons": {"sizes": [[32, 12]]},
+                       "icon_buttons": ["plus"], "round_buttons": False, "toggles": False, "checkboxes": False, "bars": False, "frames": False, "panels": False, "gems": False, "badges": False, "stars": False, "hearts": False, "leds": False, "spinners": False}}
+        res, out = render_dict(d)
+        self.assertEqual(res["pieces"], 6)                                # 4 button states + 2 icon states
+        a2 = read_json(out, "mini_atlas.json")
+        a1 = read_json(out, "x1", "mini_atlas.json")
+        self.assertEqual(a1["meta"]["size"]["w"] * 2, a2["meta"]["size"]["w"])
+        self.assertEqual(a1["sprites"][0]["border"], [6, 4, 6, 3])
+        self.assertEqual(res["sheets"], [])
+
+    def test_custom_colours_capsule_bars_and_segments_stay_in_their_boxes(self):
+        d = {"name": "c", "scale": 1,
+             "uikit": {"materials": ["#4a6a8a", "gold"], "colors": ["#e04080", "cyan"],
+                       "bars": {"style": "capsule", "segments": 4, "length": 64, "thickness": 9,
+                                "levels": [60, 5]},
+                       "frames": {"sizes": [20], "colors": ["#ffcc00"]},
+                       "spinners": {"list": ["dots"], "size": 32, "colors": ["cyan"]}}}
+        res, out = render_dict(d)
+        self.assertEqual(res["lint"], [])
+        doc = read_json(out, "c_atlas.json")
+        self.assertIn("c_bar_h_#e04080_60", {s["name"] for s in doc["sprites"]})
+
+    def test_bad_uikit(self):
+        bad = [
+            [],
+            {"materials": ["plastic"]},
+            {"colors": ["mauve"]},
+            {"buttons": {"sizes": [[8, 4]]}},
+            {"buttons": {"states": ["glowing"]}},
+            {"icon_buttons": ["star"]},
+            {"bars": {"style": "zigzag"}},
+            {"bars": {"levels": [120]}},
+            {"frames": {"sizes": [200]}},
+            {"spinners": ["swirl"]},
+            {"badges": ["ribbon"]},
+            {"gems": {"arrows": ["sideways"]}},
+            {"toggles": 3},
+            {"widgets": True},
+        ]
+        for i, u in enumerate(bad):
+            with self.subTest(case=i), self.assertRaises(vf.SpecError):
+                vfui.validate({"name": "x", "uikit": u}, vf.HELPERS)
+        for extra in ({"scale": 0}, {"export_scales": [9]}, {"size": [8, 8]}):
+            with self.subTest(extra=extra), self.assertRaises(vf.SpecError):
+                vfui.validate(dict({"name": "x", "uikit": {}}, **extra), vf.HELPERS)
+
+
+class Magic(unittest.TestCase):
+    """Spell VFX: one effect drawn once as glowing marks, coloured per element (vfmagic)."""
+
+    def test_spells_example(self):
+        tmp = tempfile.mkdtemp()
+        res = vf.render(os.path.join(SKILL, "examples", "magic_spells.json"), tmp)
+        self.assertEqual(res["lint"], [])
+        self.assertEqual(set(res["effects"]), {"nova", "flare", "vortex", "portal", "bolt", "pillar"})
+        nova = read_json(tmp, "spells_nova_sheet.json")
+        tags = {t["name"]: t for t in nova["meta"]["frameTags"]}
+        self.assertEqual(list(tags), ["fire", "arcane", "ice", "nature", "earth", "wind", "spirit", "blood", "void"])
+        self.assertTrue(all(not t["loop"] and t["to"] - t["from"] == 16 for t in tags.values()))
+        self.assertEqual(nova["meta"]["cell"], {"w": 128, "h": 128})              # 64 units at scale 2
+        self.assertEqual(nova["meta"]["vfx"]["blend"], "additive")
+        self.assertEqual(nova["meta"]["unity"], {"ppu": 64, "pivot": [0.5, 0.5]})
+        bolt = read_json(tmp, "spells_bolt_sheet.json")
+        names = [t["name"] for t in bolt["meta"]["frameTags"]]
+        self.assertEqual(names[:3], ["holy_initial", "holy_loop", "holy_impact"])
+        self.assertEqual(len(names), 15)
+        self.assertEqual({t["name"]: t["loop"] for t in bolt["meta"]["frameTags"][:3]},
+                         {"holy_initial": False, "holy_loop": True, "holy_impact": False})
+        self.assertEqual(bolt["meta"]["vfx"]["end_phase"], "impact")
+        pillar = read_json(tmp, "spells_pillar_sheet.json")
+        self.assertEqual(pillar["meta"]["unity"]["pivot"], [0.5, 0.125])
+        for f in ("spells_vortex_fire_loop.svg", "spells_portal_sheet.svg", "spells_pillar_holy.svg"):
+            self.assertTrue(os.path.exists(os.path.join(tmp, f)), f)
+        with open(os.path.join(tmp, "spells_vortex_fire_loop.svg"), encoding="utf-8") as f:
+            txt = f.read()
+        self.assertIn("<animate", txt)
+        self.assertIn('repeatCount="indefinite"', txt)
+        self.assertEqual(len(res["gifs"]), 6)
+        with Image.open(os.path.join(tmp, "spells_nova_sheet.png")) as im:
+            self.assertEqual(im.size, (17 * 128, 9 * 128))
+            core = im.getpixel((10 * 128 + 64, 64))                            # fire at its peak: white-hot core
+            self.assertGreater(sum(core[:3]), 600)
+
+    def test_one_geometry_many_colours(self):
+        """Every element row has the same silhouette; only the colours change."""
+        d = {"name": "m", "scale": 1, "magic": {"elements": ["fire", "ice"], "gif": False,
+                                                 "effects": [{"style": "burst", "frames": 6}]}}
+        res, out = render_dict(d)
+        with Image.open(os.path.join(out, "m_burst_sheet.png")) as im:
+            a = im.crop((0, 0, im.width, 64)).getchannel("A")
+            b = im.crop((0, 64, im.width, 128)).getchannel("A")
+            self.assertEqual(list(a.getdata()), list(b.getdata()))
+            ca = {px for px in im.crop((0, 0, im.width, 64)).getdata() if px[3] == 255}
+            cb = {px for px in im.crop((0, 64, im.width, 128)).getdata() if px[3] == 255}
+            self.assertTrue(ca and cb and not ca & cb)
+
+    def test_custom_ramp_phases_and_export_scales(self):
+        d = {"name": "c", "scale": 1, "export_scales": [3],
+             "magic": {"elements": [{"name": "acid", "ramp": ["#102010", "#40a040", "#e0ffc0"]}], "ppu": 16,
+                       "effects": [{"id": "hole", "style": "vortex", "phases": {"loop": 6}, "size": 48, "seed": 3}]}}
+        res, out = render_dict(d)
+        doc = read_json(out, "c_hole_sheet.json")
+        self.assertEqual([t["name"] for t in doc["meta"]["frameTags"]], ["acid_initial", "acid_loop", "acid_end"])
+        self.assertEqual(doc["meta"]["frameTags"][1]["to"] - doc["meta"]["frameTags"][1]["from"], 5)
+        self.assertEqual(doc["meta"]["unity"]["ppu"], 16)
+        big = read_json(out, "x3", "c_hole_sheet.json")
+        self.assertEqual(big["meta"]["cell"], {"w": 144, "h": 144})
+        self.assertEqual(big["meta"]["unity"]["ppu"], 48)
+        with Image.open(os.path.join(out, "c_hole_sheet.png")) as im:
+            cols = {px[:3] for px in im.getdata() if px[3] == 255}
+        self.assertTrue({(16, 32, 16), (224, 255, 192)} <= cols)            # the custom ramp, dark edge to core
+
+    def test_vortex_eye_stays_dark(self):
+        F = vfmagic.style_vortex(64, {"initial": 1, "loop": 4, "end": 1}, 7)["loop"][0]
+        lv = F.levels(vfmagic.thresholds(6))
+        self.assertIsNone(lv[0][2])                     # the faintest step keeps the eye
+        self.assertIsNotNone(lv[3][2])                  # brighter steps are cut out of it
+        img = vc.rasterize(vfmagic.frame_nodes(lv, [(i * 40, 0, 0, 255) for i in range(6)], 64), 64, 64, 64)
+        self.assertLessEqual(img.getpixel((32, 32))[0], 40)
+
+    def test_bad_magic(self):
+        bad = [
+            [],
+            {"effects": []},
+            {"effects": [{"style": "meteor"}]},
+            {"effects": [{"style": "nova"}]},
+            {"elements": ["plasma"], "effects": [{"style": "burst"}]},
+            {"elements": [{"name": "x", "ramp": ["#000"]}], "effects": [{"style": "burst"}]},
+            {"effects": [{"style": "burst", "frames": 2}]},
+            {"effects": [{"style": "burst", "phases": {"loop": 4}}]},
+            {"effects": [{"style": "vortex", "frames": 8}]},
+            {"effects": [{"style": "vortex", "phases": {"loop": 2}}]},
+            {"effects": [{"style": "beam", "size": 300}]},
+            {"effects": [{"style": "burst"}, {"style": "burst"}]},
+            {"effects": [{"style": "burst"}], "ppu": 0},
+            {"effects": [{"style": "burst"}], "sound": True},
+        ]
+        for i, m in enumerate(bad):
+            with self.subTest(case=i), self.assertRaises(vf.SpecError):
+                vfmagic.validate({"name": "x", "magic": m}, vf.HELPERS)
+        for extra in ({"scale": 0}, {"export_scales": [9]}, {"size": [8, 8]}):
+            with self.subTest(extra=extra), self.assertRaises(vf.SpecError):
+                vfmagic.validate(dict({"name": "x", "magic": {"effects": [{"style": "burst"}]}}, **extra), vf.HELPERS)
+
+
+class Kit(unittest.TestCase):
+    """The chibi kit: every preset and monster composes into a valid, animated spec."""
+
+    def test_every_preset_and_monster_composes(self):
+        for name in vfkit.PRESETS:
+            with self.subTest(preset=name):
+                sp = vfkit.compose(name, name)
+                vf.validate(sp)
+                self.assertIn("idle", sp["animations"])
+                self.assertEqual(sp["kit"]["head"], vfkit.PRESETS[name]["head"])
+        for name in vfkit.MONSTERS:
+            with self.subTest(monster=name):
+                sp = vfkit.compose_monster(name, name)
+                vf.validate(sp)
+                self.assertEqual(sp["character"]["role"], "enemy")
+
+    def test_presets_render_clean(self):
+        # the examples cover knight, wizard, archer, goblin, skeleton, farmer, slime, bat, ghost
+        for name in ("princess", "dwarf", "reaper", "mushroom", "wisp"):
+            with self.subTest(preset=name):
+                sp = vfkit.compose_monster(name, name) if name in vfkit.MONSTERS else vfkit.compose(name, name)
+                res, _ = render_dict(sp)
+                self.assertEqual(res["lint"], [], f"{name}: {res['lint']}")
+
+    def test_enemy_telegraphs_and_player_responds(self):
+        hero = vfkit.compose("h", "knight")["animations"]["attack"]["durations"]
+        foe = vfkit.compose("e", "orc")["animations"]["attack"]["durations"]
+        self.assertLessEqual(hero[0], 120)
+        self.assertGreaterEqual(foe[0], 200)
+
+    def test_slots_recolour_every_piece(self):
+        red = vfkit.compose("a", "knight", primary="red")["palette"]
+        blue = vfkit.compose("a", "knight", primary="blue")["palette"]
+        self.assertNotEqual(red["P"], blue["P"])
+        self.assertEqual(red["N"], blue["N"])
+
+    def test_bad_options_and_cli(self):
+        with self.assertRaises(ValueError):
+            vfkit.compose("x", head="nope")
+        with self.assertRaises(ValueError):
+            vfkit.compose_monster("x", "dragon")
+        out = os.path.join(tempfile.mkdtemp(), "hero.json")
+        vfkit.write_kit_spec(out, None, {"head": "elf", "weapon": "bow"})
+        sp = read_json(out)
+        self.assertEqual(sp["name"], "hero")
+        self.assertEqual(sp["kit"]["weapon"], "bow")
+        self.assertIn("shoot", sp["animations"])
+        self.assertIn("presets:", vfkit.describe())
 
 
 def golden_hashes():
@@ -239,6 +934,33 @@ def golden_hashes():
         im = load(d, f"{name}_sheet.png")
         out[f"{nm}.png"] = sha(im.tobytes())
     return out
+
+
+class Gallery(unittest.TestCase):
+    def test_readme_gallery_is_complete(self):
+        import re
+        with open(os.path.join(ROOT, "README.md"), encoding="utf-8") as f:
+            readme = f.read()
+        used = set(re.findall(r"samples/gallery/([\w.]+\.(?:gif|png))", readme))
+        folder = os.path.join(ROOT, "samples", "gallery")
+        on_disk = set(os.listdir(folder))
+        self.assertTrue(used)
+        self.assertEqual(used - on_disk, set(), "README links missing gallery files")
+        self.assertEqual(on_disk - used, set(), "gallery files the README never shows")
+        names = {os.path.splitext(os.path.basename(p))[0] for p in EXAMPLES}
+        for ex in re.findall(r"`((?:bg|env|tileset|interior|scenery|actor|kit|uikit|ui|magic|vfx|imported)_\w+)`", readme):
+            if ex not in ("kit_",):
+                self.assertIn(ex, names, f"README names an example that does not exist: {ex}")
+        self.assertLess(sum(os.path.getsize(os.path.join(folder, n)) for n in on_disk), 3 * 1024 * 1024)
+
+    def test_gallery_script_lists_real_examples(self):
+        sys.path.insert(0, os.path.join(ROOT, "tools"))
+        try:
+            import build_gallery
+        finally:
+            sys.path.pop(0)
+        names = {os.path.splitext(os.path.basename(p))[0] for p in EXAMPLES}
+        self.assertEqual(set(build_gallery.NEEDED) - names, set())
 
 
 class Golden(unittest.TestCase):

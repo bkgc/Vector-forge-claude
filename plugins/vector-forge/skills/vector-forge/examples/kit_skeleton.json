@@ -1,0 +1,1132 @@
+{
+ "name": "kit_skeleton",
+ "character": {
+  "genre": "platformer",
+  "role": "enemy",
+  "equipment": false,
+  "max_colors": 16,
+  "strike_frame": {
+   "attack": 1
+  }
+ },
+ "size": [
+  28,
+  28
+ ],
+ "scale": 2,
+ "margin": [
+  16,
+  12,
+  14,
+  0
+ ],
+ "palette": {
+  "$base": "forge",
+  "l": "#6b3d2e",
+  "L": "#9a5f3c",
+  "w": "#9a5f3c",
+  "g": "#c5862b",
+  "G": "#f2c650",
+  "e": "#1b1424",
+  "E": "#f4efe4",
+  "b": "#ddd3bd",
+  "B": "#f6f0e0",
+  "x": "#1b1424",
+  "r": "#c94448",
+  "y": "#f2c650",
+  "K": "#a89c86",
+  "k": "#ddd3bd",
+  "j": "#f6f0e0",
+  "h": "#3b2326",
+  "H": "#6b3d2e",
+  "I": "#9a5f3c",
+  "M": "#2d2f3e",
+  "N": "#555a6e",
+  "O": "#8d93a8",
+  "Q": "#c8cde0",
+  "p": "#3b2326",
+  "P": "#6b3d2e",
+  "R": "#9a5f3c",
+  "s": "#3b2326",
+  "S": "#6b3d2e",
+  "T": "#9a5f3c"
+ },
+ "outline": {
+  "color": "x",
+  "width": 0.55
+ },
+ "unity": {
+  "ppu": 16,
+  "pivot": [
+   0.517,
+   0.07
+  ]
+ },
+ "kit": {
+  "head": "skull",
+  "body": "ribs",
+  "arms": "bone",
+  "legs": "bone",
+  "weapon": "sword",
+  "shield": "round",
+  "skin": "bone",
+  "hair": "brown",
+  "primary": "brown",
+  "secondary": "brown",
+  "metal": "dark",
+  "role": "enemy"
+ },
+ "parts": [
+  {
+   "id": "shadow",
+   "pivot": [
+    14,
+    25.2
+   ],
+   "shapes": [
+    {
+     "type": "ellipse",
+     "fill": "x",
+     "box": [
+      8.4,
+      24.4,
+      19.8,
+      26.2
+     ],
+     "opacity": 0.28,
+     "outline": false
+    }
+   ]
+  },
+  {
+   "id": "root",
+   "pivot": [
+    14,
+    25.2
+   ],
+   "shapes": []
+  },
+  {
+   "id": "shield",
+   "pivot": [
+    11.4,
+    20.0
+   ],
+   "parent": "arm_back",
+   "shapes": [
+    {
+     "type": "circle",
+     "fill": "N",
+     "center": [
+      10.4,
+      18.6
+     ],
+     "r": 3.7,
+     "shade": {
+      "dir": "tl",
+      "light": "Q",
+      "dark": "M"
+     }
+    },
+    {
+     "type": "circle",
+     "fill": "w",
+     "center": [
+      10.4,
+      18.6
+     ],
+     "r": 2.8,
+     "shade": {
+      "dir": "tl",
+      "amount": 0.22
+     }
+    },
+    {
+     "type": "line",
+     "points": [
+      [
+       10.4,
+       16
+      ],
+      [
+       10.4,
+       21.2
+      ]
+     ],
+     "width": 0.3,
+     "stroke": "l",
+     "opacity": 0.7,
+     "outline": false
+    },
+    {
+     "type": "circle",
+     "fill": "O",
+     "center": [
+      10.4,
+      18.6
+     ],
+     "r": 0.9,
+     "gloss": 0.4
+    }
+   ]
+  },
+  {
+   "id": "arm_back",
+   "pivot": [
+    11.6,
+    15.6
+   ],
+   "parent": "body",
+   "shapes": [
+    {
+     "type": "capsule",
+     "fill": "b",
+     "points": [
+      [
+       11.6,
+       15.6
+      ],
+      [
+       11.4,
+       19.4
+      ]
+     ],
+     "width": 1.1
+    },
+    {
+     "type": "circle",
+     "fill": "b",
+     "center": [
+      11.4,
+      20.0
+     ],
+     "r": 0.9
+    }
+   ]
+  },
+  {
+   "id": "leg_back",
+   "pivot": [
+    12.6,
+    20.6
+   ],
+   "parent": "root",
+   "shapes": [
+    {
+     "type": "capsule",
+     "fill": "b",
+     "points": [
+      [
+       12.6,
+       20.6
+      ],
+      [
+       12.5,
+       23.2
+      ]
+     ],
+     "width": 1.1
+    },
+    {
+     "type": "ellipse",
+     "fill": "b",
+     "box": [
+      11.5,
+      24.099999999999998,
+      14.4,
+      25.2
+     ]
+    }
+   ]
+  },
+  {
+   "id": "leg_front",
+   "pivot": [
+    15.6,
+    20.6
+   ],
+   "parent": "root",
+   "shapes": [
+    {
+     "type": "capsule",
+     "fill": "b",
+     "points": [
+      [
+       15.6,
+       20.6
+      ],
+      [
+       15.7,
+       23.2
+      ]
+     ],
+     "width": 1.1
+    },
+    {
+     "type": "ellipse",
+     "fill": "b",
+     "box": [
+      14.7,
+      24.099999999999998,
+      17.8,
+      25.2
+     ]
+    }
+   ]
+  },
+  {
+   "id": "body",
+   "pivot": [
+    14,
+    21.4
+   ],
+   "parent": "root",
+   "shapes": [
+    {
+     "type": "roundrect",
+     "fill": "b",
+     "box": [
+      13,
+      14.6,
+      14.2,
+      21
+     ],
+     "radius": 0.5
+    },
+    {
+     "type": "line",
+     "points": [
+      [
+       11,
+       15.8
+      ],
+      [
+       16.6,
+       15.8
+      ]
+     ],
+     "width": 0.8,
+     "stroke": "b",
+     "smooth": true
+    },
+    {
+     "type": "line",
+     "points": [
+      [
+       11,
+       17.2
+      ],
+      [
+       16.6,
+       17.2
+      ]
+     ],
+     "width": 0.8,
+     "stroke": "b",
+     "smooth": true
+    },
+    {
+     "type": "line",
+     "points": [
+      [
+       11,
+       18.6
+      ],
+      [
+       16.6,
+       18.6
+      ]
+     ],
+     "width": 0.8,
+     "stroke": "b",
+     "smooth": true
+    },
+    {
+     "type": "roundrect",
+     "fill": "b",
+     "box": [
+      11.2,
+      19.8,
+      16.8,
+      21.6
+     ],
+     "radius": 0.8,
+     "shade": true
+    }
+   ]
+  },
+  {
+   "id": "head",
+   "pivot": [
+    14,
+    14.6
+   ],
+   "parent": "body",
+   "shapes": [
+    {
+     "type": "roundrect",
+     "fill": "b",
+     "box": [
+      8.4,
+      3.4,
+      20.2,
+      13.6
+     ],
+     "radius": 5,
+     "shade": {
+      "dir": "tl",
+      "amount": 0.2
+     }
+    },
+    {
+     "type": "roundrect",
+     "fill": "b",
+     "box": [
+      13.6,
+      11.4,
+      19.8,
+      15
+     ],
+     "radius": [
+      0.8,
+      0.8,
+      1.6,
+      1.6
+     ],
+     "shade": true
+    },
+    {
+     "type": "ellipse",
+     "fill": "x",
+     "box": [
+      14.6,
+      7.4,
+      17,
+      10.6
+     ],
+     "outline": false
+    },
+    {
+     "type": "ellipse",
+     "fill": "x",
+     "box": [
+      17.8,
+      7.6,
+      19.7,
+      10.4
+     ],
+     "outline": false
+    },
+    {
+     "type": "circle",
+     "fill": "r",
+     "center": [
+      15.9,
+      9.1
+     ],
+     "r": 0.5,
+     "outline": false
+    },
+    {
+     "type": "circle",
+     "fill": "r",
+     "center": [
+      18.8,
+      9.1
+     ],
+     "r": 0.45,
+     "outline": false
+    },
+    {
+     "type": "polygon",
+     "fill": "x",
+     "points": [
+      [
+       18.6,
+       11
+      ],
+      [
+       19.4,
+       12.3
+      ],
+      [
+       18.2,
+       12.3
+      ]
+     ],
+     "outline": false
+    },
+    {
+     "type": "line",
+     "points": [
+      [
+       14.4,
+       13.6
+      ],
+      [
+       19.4,
+       13.6
+      ]
+     ],
+     "width": 0.35,
+     "stroke": "x",
+     "outline": false
+    },
+    {
+     "type": "line",
+     "points": [
+      [
+       15.6,
+       12.8
+      ],
+      [
+       15.6,
+       14.4
+      ]
+     ],
+     "width": 0.3,
+     "stroke": "x",
+     "outline": false
+    },
+    {
+     "type": "line",
+     "points": [
+      [
+       17,
+       12.8
+      ],
+      [
+       17,
+       14.4
+      ]
+     ],
+     "width": 0.3,
+     "stroke": "x",
+     "outline": false
+    },
+    {
+     "type": "line",
+     "points": [
+      [
+       12,
+       5.6
+      ],
+      [
+       13,
+       7
+      ]
+     ],
+     "width": 0.3,
+     "stroke": "K",
+     "opacity": 0.7,
+     "outline": false
+    }
+   ]
+  },
+  {
+   "id": "weapon",
+   "pivot": [
+    16.8,
+    20.1
+   ],
+   "parent": "arm_front",
+   "shapes": [
+    {
+     "type": "polygon",
+     "fill": "O",
+     "points": [
+      [
+       16.2,
+       19
+      ],
+      [
+       16.2,
+       9.8
+      ],
+      [
+       16.8,
+       8.2
+      ],
+      [
+       17.4,
+       9.8
+      ],
+      [
+       17.4,
+       19
+      ]
+     ],
+     "shade": {
+      "dir": "l",
+      "light": "Q",
+      "dark": "M"
+     }
+    },
+    {
+     "type": "line",
+     "points": [
+      [
+       16.8,
+       10.2
+      ],
+      [
+       16.8,
+       18.4
+      ]
+     ],
+     "width": 0.25,
+     "stroke": "M",
+     "opacity": 0.6,
+     "outline": false
+    },
+    {
+     "type": "roundrect",
+     "fill": "g",
+     "box": [
+      14.6,
+      18.8,
+      19,
+      19.8
+     ],
+     "radius": 0.4,
+     "shade": true
+    },
+    {
+     "type": "roundrect",
+     "fill": "l",
+     "box": [
+      16.3,
+      19.8,
+      17.3,
+      22
+     ],
+     "radius": 0.3
+    },
+    {
+     "type": "circle",
+     "fill": "g",
+     "center": [
+      16.8,
+      22.5
+     ],
+     "r": 0.65
+    }
+   ]
+  },
+  {
+   "id": "arm_front",
+   "pivot": [
+    16.6,
+    15.6
+   ],
+   "parent": "body",
+   "shapes": [
+    {
+     "type": "capsule",
+     "fill": "b",
+     "points": [
+      [
+       16.6,
+       15.6
+      ],
+      [
+       16.8,
+       19.4
+      ]
+     ],
+     "width": 1.1
+    },
+    {
+     "type": "circle",
+     "fill": "b",
+     "center": [
+      16.8,
+      20.1
+     ],
+     "r": 0.9
+    }
+   ]
+  },
+  {
+   "id": "smear",
+   "pivot": [
+    16,
+    18
+   ],
+   "parent": "root",
+   "shapes": [
+    {
+     "type": "smear",
+     "fill": "O",
+     "center": [
+      16,
+      18
+     ],
+     "r": 12.5,
+     "inner": 8.9,
+     "start": 205,
+     "end": 345,
+     "opacity": 0.75,
+     "outline": false
+    },
+    {
+     "type": "smear",
+     "fill": "E",
+     "center": [
+      16,
+      18
+     ],
+     "r": 12.5,
+     "inner": 11.1,
+     "start": 240,
+     "end": 345,
+     "outline": false
+    }
+   ]
+  }
+ ],
+ "animations": {
+  "idle": {
+   "frames": 4,
+   "durations": [
+    260,
+    200,
+    260,
+    200
+   ],
+   "tracks": {
+    "body": {
+     "sy": [
+      1,
+      0.985,
+      0.97,
+      0.985
+     ]
+    },
+    "head": {
+     "y": [
+      0,
+      0.2,
+      0.4,
+      0.2
+     ]
+    },
+    "arm_front": {
+     "rot": [
+      0,
+      3,
+      5,
+      3
+     ]
+    },
+    "arm_back": {
+     "rot": [
+      0,
+      -3,
+      -5,
+      -3
+     ]
+    },
+    "smear": {
+     "visible": 0
+    },
+    "weapon": {
+     "rot": 35
+    }
+   }
+  },
+  "walk": {
+   "frames": 6,
+   "fps": 10,
+   "tracks": {
+    "root": {
+     "y": [
+      0,
+      -0.5,
+      -0.8,
+      0,
+      -0.5,
+      -0.8
+     ]
+    },
+    "leg_front": {
+     "rot": {
+      "keys": [
+       [
+        0,
+        28
+       ],
+       [
+        0.5,
+        -28
+       ]
+      ],
+      "ease": "smooth"
+     }
+    },
+    "leg_back": {
+     "rot": {
+      "keys": [
+       [
+        0,
+        -28
+       ],
+       [
+        0.5,
+        28
+       ]
+      ],
+      "ease": "smooth"
+     }
+    },
+    "arm_front": {
+     "rot": {
+      "keys": [
+       [
+        0,
+        -24
+       ],
+       [
+        0.5,
+        24
+       ]
+      ],
+      "ease": "smooth"
+     }
+    },
+    "arm_back": {
+     "rot": {
+      "keys": [
+       [
+        0,
+        24
+       ],
+       [
+        0.5,
+        -24
+       ]
+      ],
+      "ease": "smooth"
+     }
+    },
+    "head": {
+     "rot": [
+      0,
+      2,
+      3,
+      0,
+      2,
+      3
+     ]
+    },
+    "smear": {
+     "visible": 0
+    },
+    "weapon": {
+     "rot": 35
+    }
+   }
+  },
+  "walk_left": {
+   "from": "walk",
+   "flip_x": true
+  },
+  "jump": {
+   "frames": 5,
+   "loop": false,
+   "durations": [
+    80,
+    80,
+    140,
+    80,
+    80
+   ],
+   "tracks": {
+    "root": {
+     "y": [
+      -1,
+      -3.5,
+      -5,
+      -3.5,
+      -1
+     ]
+    },
+    "body": {
+     "sy": [
+      1.06,
+      1.03,
+      1,
+      1,
+      0.97
+     ],
+     "sx": [
+      0.95,
+      0.97,
+      1,
+      1,
+      1.03
+     ]
+    },
+    "leg_front": {
+     "rot": [
+      -20,
+      -30,
+      -40,
+      -20,
+      5
+     ]
+    },
+    "leg_back": {
+     "rot": [
+      20,
+      30,
+      40,
+      20,
+      -5
+     ]
+    },
+    "arm_front": {
+     "rot": [
+      -60,
+      -120,
+      -140,
+      -90,
+      -40
+     ]
+    },
+    "arm_back": {
+     "rot": [
+      -50,
+      -100,
+      -120,
+      -70,
+      -30
+     ]
+    },
+    "smear": {
+     "visible": 0
+    },
+    "weapon": {
+     "rot": 35
+    }
+   }
+  },
+  "attack": {
+   "frames": 5,
+   "loop": false,
+   "durations": [
+    260,
+    50,
+    160,
+    100,
+    100
+   ],
+   "tracks": {
+    "arm_front": {
+     "rot": [
+      150,
+      -60,
+      -80,
+      -50,
+      -15
+     ]
+    },
+    "arm_back": {
+     "rot": [
+      -20,
+      25,
+      30,
+      15,
+      5
+     ]
+    },
+    "body": {
+     "rot": [
+      -5,
+      6,
+      8,
+      4,
+      2
+     ]
+    },
+    "root": {
+     "x": [
+      -0.6,
+      1,
+      1.2,
+      0.6,
+      0
+     ]
+    },
+    "head": {
+     "rot": [
+      -4,
+      3,
+      4,
+      2,
+      0
+     ]
+    },
+    "smear": {
+     "visible": [
+      0,
+      1,
+      0,
+      0,
+      0
+     ]
+    },
+    "weapon": {
+     "rot": [
+      120,
+      0,
+      170,
+      160,
+      95
+     ],
+     "visible": [
+      1,
+      0,
+      1,
+      1,
+      1
+     ]
+    }
+   }
+  },
+  "hurt": {
+   "frames": 3,
+   "loop": false,
+   "durations": [
+    80,
+    120,
+    120
+   ],
+   "tracks": {
+    "root": {
+     "x": [
+      -1.5,
+      -0.8,
+      0
+     ]
+    },
+    "body": {
+     "rot": [
+      -10,
+      -5,
+      0
+     ]
+    },
+    "head": {
+     "rot": [
+      -12,
+      -6,
+      0
+     ]
+    },
+    "arm_front": {
+     "rot": [
+      20,
+      10,
+      0
+     ]
+    },
+    "arm_back": {
+     "rot": [
+      -20,
+      -10,
+      0
+     ]
+    },
+    "smear": {
+     "visible": 0
+    },
+    "weapon": {
+     "rot": 35
+    }
+   }
+  },
+  "death": {
+   "frames": 5,
+   "loop": false,
+   "durations": [
+    100,
+    100,
+    120,
+    140,
+    400
+   ],
+   "tracks": {
+    "root": {
+     "rot": [
+      0,
+      -12,
+      -40,
+      -78,
+      -90
+     ],
+     "y": [
+      0,
+      0,
+      -1.6,
+      -4.2,
+      -5
+     ],
+     "x": [
+      0,
+      -0.4,
+      -0.8,
+      -1.2,
+      -1.2
+     ]
+    },
+    "shadow": {
+     "sx": [
+      1,
+      1.05,
+      1.15,
+      1.25,
+      1.3
+     ]
+    },
+    "head": {
+     "rot": [
+      0,
+      -10,
+      -16,
+      -10,
+      -6
+     ]
+    },
+    "arm_front": {
+     "rot": [
+      0,
+      30,
+      60,
+      80,
+      80
+     ]
+    },
+    "arm_back": {
+     "rot": [
+      0,
+      -20,
+      -40,
+      -50,
+      -50
+     ]
+    },
+    "smear": {
+     "visible": 0
+    },
+    "weapon": {
+     "rot": 35
+    }
+   }
+  }
+ },
+ "effects": {
+  "flash": "E",
+  "silhouette": "x"
+ }
+}

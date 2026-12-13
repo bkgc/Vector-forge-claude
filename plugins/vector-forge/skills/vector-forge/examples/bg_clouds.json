@@ -1,0 +1,70 @@
+{
+  "name": "forest_clouds",
+  "size": [
+    256,
+    144
+  ],
+  "scale": 2,
+  "background": {
+    "depth": 0.85,
+    "scroll": 4,
+    "scene": "forest",
+    "role": "sky",
+    "haze": {
+      "color": "e",
+      "amount": 0.25
+    }
+  },
+  "unity": {
+    "ppu": 16,
+    "pivot": [
+      0.5,
+      0
+    ]
+  },
+  "palette": {
+    "$base": "sweetie16"
+  },
+  "parts": [
+    {
+      "id": "clouds",
+      "shapes": [
+        {
+          "type": "ridge",
+          "base": 150,
+          "amp": 0,
+          "seed": 3,
+          "fill": "d@0",
+          "pieces": {
+            "shape": "cloud",
+            "spacing": 52,
+            "jitter": 14,
+            "height": [
+              15,
+              21
+            ],
+            "width": [
+              34,
+              50
+            ],
+            "seed": 5,
+            "fill": "d",
+            "highlight": "c",
+            "shadow": "e"
+          },
+          "transform": {
+            "translate": [
+              0,
+              -96
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "animations": {
+    "idle": {
+      "frames": 1
+    }
+  }
+}

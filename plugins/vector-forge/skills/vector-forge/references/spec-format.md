@@ -123,6 +123,27 @@ Every shape has a `type` and may have:
 | `gradient` | `box`, `colors` (or `from` + `to`), `direction` (`vertical`/`horizontal`), `radius` |
 | `text` | `text`, `pos` or `center`, `size` (cap height), `fill`, `weight`, `align`, `spacing`, `italic`, `outline` (colour), `outline_width`, `shadow` (colour), `shadow_offset`. The font covers A–Z, a–z, digits, punctuation and Spanish accents (`ÁÉÍÓÚÜÑ ¡¿`) |
 
+**World generators** (one shape, many curves; all are seeded, so the same `seed` gives the same art):
+
+| type | fields |
+|---|---|
+| `ridge` | seamless skyline across the canvas: `base`, `amp`, `seed`, `octaves`, `bottom`, `fill`, `shade` (colour or `true`), `highlight`, `highlight_width`, `pieces` / `trees` `{shape: pine\|round\|bush\|rock\|house\|spire\|cloud, spacing, jitter, height, width, sink, fill, highlight, shadow, seed}`, animatable `sway` |
+| `scatter` | specks that wrap sideways: `box`, `count`, `fill`, `bright`, `size`, `period`, `shape` (`dot` \| `window`), animatable `phase` (twinkle) |
+| `ground` | `box`, `ramp`, `base`, `patch`, `strength`, `seed` |
+| `foliage` | `center`, `r`, `density`, `squash`, `specks`, `sway` |
+| `tree` | `base`, `kind` (`round` \| `pine` \| `bush`), `r`, `height`, `leaves`, `bark`, `clumps`, `sway` |
+| `rock` | `center`, `r`, `squash`, `facets`, `moss`, `cracks`, `ramp` |
+| `masonry` | `box`, `kind` (`bricks` \| `blocks` \| `shingles` \| `flagstone` \| `cobble` \| `planks`), `size`, `ramp`, `mortar`, `gap`, `missing`, `chip`, `moss`, `dir`, `nails` |
+| `decor` | `box`, `kind` (`tuft` \| `flower` \| `pebble` \| `sparkle`), `count`, `spacing`, `colors` |
+| `window`, `door` | `box`, `lit`, `arch`; door `open`, `knob` |
+| `water` | `box`, `shape` (`pond` \| `rect`), `lobes`, `jitter`, `bank`, animatable `phase` (ripples) |
+| `fence` | `start`, `length`, `kind` (`rail` \| `picket` \| `stone`), `height`, `spacing` |
+| `crops` | `box`, `plant` (`sprout` \| `leafy` \| `wheat` \| `carrot` \| `pumpkin` \| `flower`), `soil`, `colors`, `spacing`, `sway` |
+| `building` | `box`, `roof`, `wall`, `wood`, `stone`, `wall_kind` (`planks` \| `blocks` \| `bricks` \| `timber`), `roof_height`, `chimney`, animatable `smoke`, `door_at`, `door_width`, `door_open`, `arch`, `windows`, `lit` |
+| `prop` | `at`, `kind` (`barrel` \| `crate` \| `pot` \| `sack` \| `lamp` \| `sign` \| `well` \| `stump`), `size`, animatable `lit` |
+
+A part may also have `clip_box: [x0, y0, x1, y1]`: a fixed window its shapes move inside (water streaks, scrolling panels).
+
 **Animated shape fields.** Any shape field can change over an animation: `{"keys": [[0, a], [1, b]], "ease": "smooth"}` or `{"values": [one per frame]}`. Use it for a flame's `seed`, a wave's `phase`, a ring's `r`, a bar's `box`.
 
 ## Particles
@@ -169,3 +190,176 @@ Positions are in canvas units; `life` and `start` are in frames; colours run hot
 ## Output JSON (`<name>_sheet.json`)
 
 Aseprite-style: `frames` (array of `{filename, frame: {x, y, w, h}, duration}`), `meta.frameTags` (`{name, from, to, direction, loop}`), `meta.size`, `meta.cell` (cell size in pixels), `meta.app: "VectorForge"`, `meta.design` (cell in design units and the scale), `meta.svg` (folder of the per-frame SVGs), `meta.unity` (`ppu` already multiplied by `scale`, `pivot`), and for 9-slice `meta.unity_border_LBRT` and `meta.godot_patch_margins` in pixels.
+
+## Backgrounds (`background`)
+
+```json
+"background": {"depth": 0.45, "scene": "forest", "role": "layer", "haze": {"color": "e", "amount": 0.35}, "pieces": true}
+```
+
+`depth` 1 (sky) … 0 (gameplay plane) … -1 (foreground); `role` `sky` | `layer` | `foreground` | `prop`; `haze` mixes every colour, gradients included, toward the sky colour; `scene` groups layers for the scene lint; `pieces: false` skips the `<name>_pieces/` export.
+
+## Tilesets (`tileset`)
+
+```json
+"size": [32, 48], "tileset": {"tile": 16, "variants": 3, "columns": 8, "preview_background": "8"}
+```
+
+The source is 2 x 3 tiles: top-left a thumbnail, top-right the inner corners, a 2 x 2 island below. With `variants` > 1, the first animation's frames are the variants (use `"variant"` tracks or `{"values": [...]}` fields). Outputs: `<name>_tileset.png/.svg/.json`, `svg/<name>_tile_XX_mM.svg`, `<name>_source.svg`, `<name>_demo.svg`, `<name>_preview.png`. The JSON gives each tile's `mask`, `variant` and rectangle, `meta.lookup` (any 8-neighbour mask, N=1 NE=2 E=4 SE=8 S=16 SW=32 W=64 NW=128, to a tile index) and `meta.rule_tiles` for Unity's Rule Tile.
+
+## Interiors (`interior`)
+
+```json
+"interior": {
+  "export_scales": [1, 2, 4], "outline": "m0", "frames": 8, "fps": 8,
+  "border": {"fill": "m1", "line": "m0", "shade": "m2", "inset": 3},
+  "walls": {"cream": {"pattern": "panel", "ramp": ["n0", "n1", "n2", "n3"], "trim": ["m0", "n3", "n2"], "baseboard": ["m0", "d1", "d2", "d3"], "rows": 2, "variants": 2}},
+  "floors": {"oak": {"pattern": "planks", "ramp": ["d0", "d1", "d2", "d3"], "variants": 3}},
+  "props": {"bed": {"kind": "double_bed", "cloth": ["r0", "r1", "r2", "r3"]}, "clock": {}, "stove": {"on": true}, "rug": {"tiles": [3, 2]}}
+}
+```
+
+Tiles are 16 units; `export_scales` gives the PNG sizes (`[1, 2, 4]` → 16, 32 and 64 px tiles). Give at least one of `walls`, `floors` and `props`. Colours are palette keys or hex.
+
+- `floors.<name>.pattern`: `planks`, `herringbone`, `parquet`, `checker`, `tiles`, `bricks`, `stone`, `carpet`, `mosaic`. Needs a `ramp` (3–4 colours, dark → light); `accent` and `variants` are optional.
+- `walls.<name>.pattern`: `plain`, `stripes`, `vstripes`, `dots`, `wood`, `panel`, `bricks`, `tiles`; `rows` 1–4 tiles high, `ramp` required, `accent`, `trim`, `baseboard` and `variants` optional.
+- `props.<id>`: `kind` defaults to the id. Kinds: `armchair`, `bathtub`, `bed`, `bookshelf`, `chair`, `clock`, `counter`, `crate`, `desk`, `door`, `double_bed`, `dresser`, `floor_lamp`, `fridge`, `nightstand`, `painting`, `plant`, `rug`, `shelf`, `sink`, `sofa`, `stove`, `table`, `table_lamp`, `toilet`, `tv`, `wardrobe`, `window`. Options: `color` / `cloth` / other ramps, `on` (stove), `curtains` (window), `items` (shelves), `tiles: [w, h]` (rugs, shelves and counters only, 1–6), `animate: false`.
+- `frames` (2–24) and `fps` (1–30) time the animated props: `clock`, `plant`, `floor_lamp`, `table_lamp`, `tv`, `window`, `sink`, `bathtub`, and `stove` when it is on.
+- `demo: false` skips the demo room.
+
+Outputs: `<name>_atlas.svg`; `svg/<name>_<piece>.svg` (animated SVGs for animated props) and `svg/<name>_border_tile_XX_mM.svg`; `<name>_border_source.svg`; `<name>_demo.svg` (tiles defined once and reused); per size `<name>_<px>_atlas.png/.json` (each sprite's rectangle, pivot, group, kind and frame, `meta.rule_tiles` for floors and walls, `meta.animations` with sprite names, fps and loop), `<name>_<px>_border_tileset.png/.json` (47 tiles, bitmask lookup, blob rule tile) and `<name>_<px>_demo.png`; `<name>_demo.gif` and `<name>_preview.png`.
+
+## Scenery (`scenery`)
+
+```json
+"scenery": {
+  "export_scales": [1, 2, 3], "outline": "ink",
+  "side": {"themes": ["spring", {"rust": {"base": "industrial", "cap": ["r0", "w1", "r2", "r3"]}}], "curves": true,
+           "background": [{"name": "bg", "darken": 0.5, "tint": "p1", "amount": 0.4}], "far": true},
+  "topdown": {"themes": ["dirt", "water", "plateau"], "curves": true},
+  "sky": {"ramp": ["p1", "p2", "c2", "c3"], "night_ramp": ["ink", "b0", "p0", "p1"], "height": 96},
+  "skyline": {"layers": 3, "width": 256, "height": 96, "ramp": ["p0", "p1", "m1"], "tint": "c3", "windows": "o1"},
+  "foreground": {"color": "ink"},
+  "facades": ["brick", "glass"],
+  "props": ["pine", "lamp", {"id": "big_rock", "kind": "rock", "seed": 3}],
+  "items": {"sword": ["iron", "gold"], "potion": ["red", "blue"]},
+  "pickups": ["coin", "gem"],
+  "night": true
+}
+```
+
+Tiles are 16 units; `export_scales` gives the PNG sizes (`[1, 2, 3]` → 16, 32 and 48 px tiles). Give at least one of `side`, `topdown`, `sky`, `skyline`, `foreground`, `facades`, `props`, `items` and `pickups`. Colours are palette keys or hex.
+
+- `side.themes`: `spring`, `summer`, `autumn`, `winter`, `lava`, `ice`, `desert`, `dungeon`, `industrial`, or `{"name": {...}}` with `base` (a theme to start from), `cap` and `body` (4 colours dark → light; `cap: null` for none), `pattern` (`dirt`, `stone`, `cracks`, `ice`, `bricks`, `panels`, `sand`, `water`, `grass`, `flagstone`, `boards`, `curtain`, `plain`), `edge` (`grass`, `leaves`, `snow`, `sand`, `molten`, `metal`), `deco` and `glow`. `curves: true` adds a rounded set. `background` adds darker versions (`darken` 0–0.9, `tint`, `amount`); `far: true` adds a soft distant tile per theme. Each side theme also gets platform pieces, a pillar and a bridge.
+- `topdown.themes`: `dirt`, `sand`, `water`, `plateau`, `stone`, or custom with `body`, `pattern`, `edge` (`path`, `water`, `cliff`; a cliff needs `top`); `ground` sets the grass ramp under them.
+- `sky`: `ramp` (top → bottom), optional `night_ramp` and `height`. `skyline`: `layers` 1–5, `width` 32–1024, `height` 32–512, `ramp`, `tint`, `windows`. `foreground`: `color`, `width`, `height`.
+- `facades`: `brick`, `wood`, `glass`, `panel`, `stone`, `stucco`, or `{"name": {"wall": [...], "trim": [...], "pattern": ...}}`. Each gives `wall`, `window`, `window_lit`, `door`, `shop`, `awning`, `cornice` and `base` pieces.
+- `props`: names or `{"id", "kind", ...}`. Kinds: `barrel`, `beehive`, `bench`, `bin`, `bush`, `chain`, `chest`, `cone`, `crate`, `fence`, `flowers`, `grass_tuft`, `hydrant`, `lamp`, `mushroom`, `palm`, `pine`, `pole`, `rock`, `round_tree`, `sign`, `spikes`, `street_sign`, `torch`, `traffic_light`, `trash_bag`, `vine`. Options: `wood` / `leaves` / `stone` / `metal` ramps, `seed`, `animate: false`. Animated: trees, bushes, flowers, grass and mushrooms `sway`; `vine` and `chain` `swing`; `torch` `flicker`; `lamp` `buzz` (at night); `traffic_light` `signal`.
+- `items`: shape → materials. Shapes: `sword`, `axe`, `pickaxe`, `shield`, `helmet`, `armor`, `ring`, `potion`, `book`, `chest`, `gem`, `key`, `bow`, `staff`, `scroll`, `apple`, `bread`, `meat`. Materials: `wood`, `leather`, `bronze`, `iron`, `steel`, `gold`, `crystal`, `obsidian`, `red`, `crimson`, `blue`, `cyan`, `green`, `purple`, `yellow`, `white`, `dark`, `bread`.
+- `pickups`: `coin` and / or `gem` (8-frame spins).
+- `night`: `true` or `{"darken", "tint", "amount"}` renders a second, night pack. `animate: false` keeps everything still; `demo: false` skips the demos.
+
+Outputs per size: `<name>_<px>[_night]_atlas.png/.json` (kind `scenery_atlas`: each sprite's rectangle, pivot, group and info, `meta.animations`), `<name>_<px>_items_atlas.png/.json`, `<name>_<px>[_night]_<set>_tileset.png/.json` (47 tiles, bitmask lookup, `meta.rule_tiles`), sheets for the far tiles, sky, skyline layers, foreground, animated props and pickups, and the side and top-down demos. Vectors: `<name>_atlas.svg`, `svg/<name>_<piece>.svg` (animated where it moves), item SVGs, tileset and source SVGs, demo SVGs (tiles defined once and reused). Also `<name>[_night]_side_demo.gif` and `<name>_preview.png`.
+
+## Actors (`actor`)
+
+Animated characters, enemies and animals drawn by code, as vectors. No `size` or `parts` at the top level; the palette defaults to `forge`. `actor` is one object or a list. Top-level keys: `name`, `actor`, `palette`, `scale` (1–8, default 2: pixels per unit in the PNGs), `export_scales`, `zoom` (GIF size), `description`.
+
+```jsonc
+{"name": "party", "scale": 2, "actor": [
+  {"name": "knight", "kind": "humanoid", "view": "side", "mirror": true,
+   "size": [40, 40],                       // cell in units, 16..96 (side 40x40, top-down 32x32 by default)
+   "hair": "short",                        // short | long | spiky | bald | ponytail
+   "hat": "helmet", "plume": true,         // none | helmet | hood | wizard | band | horns
+   "weapon": "sword", "shield": true, "cape": true,  // none | sword | axe | spear | staff | dagger | bow | hammer
+   "element": "fire",                      // casts and projectiles: fire ice poison arcane light shadow nature water blood electric
+   "colors": {"top": "c", "metal": "m", "cape": "r"},   // ramp letters, palette keys or #hex per slot
+   "actions": {"IDLE": 10, "RUN": 16, "ATTACK": 7, "HURT": 3,
+               "Finisher": {"frames": 10, "motion": "combo", "fps": 16}},
+   "slash": "vertical",                    // or horizontal (top-down default)
+   "shadow": "separate"},                  // separate | baked | none
+  {"name": "hero", "view": "topdown", "directions": 8, "naming": "action_Direction", "dir_names": "words"},
+  {"name": "Mushroom", "kind": "mushroom", "variant": 0,
+   "actions": {"Idle": 6, "Hit": 3, "Die": 10, "AttackWithStun": {"frames": 10, "motion": "attack_stun"}}},
+  {"name": "deer2", "kind": "animal", "species": "deer", "variant": 1}
+]}
+```
+
+- Humanoid motions: idle, walk, run, jump, attack, attack2, combo, cast, shoot, hurt, stun, dash, block, cheer, death, death_normal. Animal motions: idle, walk, run, attack, hurt, stun, death, special. Mushroom motions: idle, walk, run, attack, combo, hurt, stun, attack_stun, death. Aliases: hit, damage → hurt; die, dead → death; slash → attack; move → walk. Frames 1–32, fps 1–60.
+- Colour slots: skin, hair, top, bottom, boots, metal, accent, wood, cape (humanoids); fur, belly, hoof, horn, beak, tusk, tip (animals); cap, spots, stem, feet, spore (mushroom).
+- Other keys: `portrait` (humanoids, default true), `gif` (default true), `outline` (palette key), `naming` Name-Action | action_Direction | name_action, `dir_names` words (Down, UpRight...) | compass (S, NE...).
+
+Outputs per actor:
+
+- `<actor>_sheet.png` + `.json` + `.svg`: one row per action (and per direction), `meta.actor` with directions, actions (frames, motion, label, loop) and `events`, `meta.unity` with PPU (16 × scale) and pivot.
+- `<actor>_<action>[_<direction>].svg` (self-playing) and `svg/<actor>_<action>_<frame>.svg`.
+- `<actor>_shadow_sheet` (`layer_of`), `<actor>_flash_sheet` (`variant_of`), `<actor>_stunfx_sheet` and, with cast or shoot, `<actor>_projectile_sheet` (fly, impact), each as PNG, JSON and SVG.
+- `strips/<actor>/…png` per action and direction, with `_Shadow` strips; `grids/<actor>_<action>_grid.png`; `gifs/<actor>_<action>.gif`; `<actor>_portrait.png/.svg` and `_portrait_framed.png/.svg`; `x<N>/` sheets for each `export_scales` entry.
+- `<name>_preview.png`: every actor and action on one checkerboard.
+
+## UI kits (`uikit`)
+
+A whole UI kit from one spec, drawn in vectors. No `size` or `parts` at the top level; the palette defaults to `forge`. Top-level keys: `name`, `uikit`, `palette`, `scale` (1–8, default 4: pixels per unit in the PNGs), `export_scales`, `description`. Every section is on unless set to `false`; a list sets the section's items, an object its options.
+
+```jsonc
+{"name": "scifi_ui", "scale": 4, "uikit": {
+  "materials": ["steel", "dark", "bronze"],      // steel dark bronze gold wood stone, a palette key or #hex
+  "colors": ["red", "yellow", "blue", "green"],  // red orange yellow green cyan blue purple white, a key or #hex
+  "outline": "ink",
+  "buttons": {"sizes": [[32, 12], [48, 16]], "states": ["normal", "hover", "pressed", "disabled"]},
+  "icon_buttons": ["left", "right", "up", "down", "plus", "minus", "close", "check", "play", "pause"],
+  "round_buttons": {"size": 14},
+  "toggles": {"size": [24, 12], "color": "green"},
+  "checkboxes": {"size": 10},
+  "bars": {"length": 48, "thickness": 7, "style": "slant", "levels": [100, 75, 50, 25, 0],
+           "segments": 0, "vertical": true, "material": "steel"},
+  "frames": {"sizes": [16, 24, 32], "colors": ["white", "cyan"], "corners": true},
+  "panels": {"size": 32},
+  "gems": {"size": 13, "arrows": ["none", "up"], "orbs": true},
+  "badges": ["shield", "crest", "wings", "crest_wings"],
+  "stars": {"size": 13}, "hearts": {"size": 11}, "leds": {"size": [7, 4]},
+  "spinners": {"list": ["segments", "petals", "dots"], "size": 24, "colors": ["white"]},
+  "reference_resolution": [480, 270], "columns": 256
+}}
+```
+
+Sizes are in design units (SpriteForge's 1x pixels): buttons 16–160 x 8–32, bars 24–160 long and 5–16 thick, frames 12–96, spinners 12–96.
+
+Outputs:
+
+- `<name>_atlas.png` + `.json` (`meta.kind` `ui_kit`, `meta.scale`, `unity.ppu` 100, `ui.reference_resolution` scaled): every piece as a named sprite `<name>_<piece>` with `group` and its material, colour, state or level. 9-slice pieces carry `border` in Unity order (L, B, R, T) and `nine_slice` as (L, T, R, B), in pixels of that atlas.
+- `<name>_atlas.svg` and `svg/<name>_<piece>.svg`: the vectors. `pieces/<name>_<piece>.png`: one PNG per piece. `x<N>/<name>_atlas.png/.json` for each `export_scales` entry.
+- `<name>_toggle_<material>_sheet` (`turn_on`, `turn_off`), `<name>_frame_<color>_<size>_sheet` (`pulse`, looping) and `<name>_spinner_<style>_<color>_sheet` (`spin`, looping), each with an animated SVG and a GIF in `gifs/`.
+- `<name>_preview.png`: the atlas, stretched 9-slice tests and the animation frames.
+
+## Magic (`magic`)
+
+Spell effects drawn once and coloured per element, in vectors. No `size` or `parts` at the top level. Top-level keys: `name`, `magic`, `palette`, `scale` (1–8, default 2: pixels per unit in the PNGs), `export_scales`, `description`.
+
+```jsonc
+{"name": "spells", "scale": 2, "magic": {
+  "elements": ["fire", "arcane", "ice"],          // presets, "all", or {"name": "acid", "ramp": [3-8 colours, dark to light]}
+  "ppu": 32,                                      // Unity pixels per unit at scale 1; the sheet gets ppu x scale
+  "gif": true,
+  "effects": [
+    {"id": "nova", "style": "pinwheel"},          // one-shot: "frames" 4-32
+    {"id": "flare", "style": "burst", "frames": 17, "fps": 15},
+    {"id": "pillar", "style": "beam", "elements": ["holy", "ice"]},
+    {"id": "vortex", "style": "vortex", "phases": {"initial": 3, "loop": 12, "end": 4}},
+    {"id": "portal", "style": "portal"},
+    {"id": "bolt", "style": "projectile", "size": 32, "seed": 7}   // phases initial, loop, impact
+  ]
+}}
+```
+
+Presets: fire, arcane, ice, nature, earth, wind, spirit, blood, void (the default set), holy, lightning, poison. `size` is the square cell in design units (16–128; pinwheel, burst, vortex and portal 64, beam 48, projectile 32). `fps` 1–60. A phased effect takes `phases` (loop 4–24 frames, the others 1–24) and no `frames`; a one-shot takes `frames` and no `phases`. An effect can list its own `elements`.
+
+Outputs per effect (`<name>_<id>`):
+
+- `_sheet.png` + `.json`: one row per tag. One-shot tags are the element names; phased tags are `<element>_initial`, `<element>_loop` (looping) and `<element>_end` or `<element>_impact`. `meta.vfx` has `blend` `additive`, `layer` `front`, `phased`, `end_phase` and `elements`; `meta.unity` has `ppu` and `pivot` (centre, or the ground line for `beam`); `meta.magic` has the style.
+- `_sheet.svg` (the vector atlas) and `<name>_<id>_<tag>.svg`, one self-playing SVG per tag.
+- `<name>_<id>.gif`: every element side by side on a dark background. `x<N>/` sheets for each `export_scales` entry. `<name>_preview.png` shows every effect.
+
+## Kit characters (`vectorforge.py kit`)
+
+`kit` writes an ordinary spec, so everything above applies to it. The pieces live in a 28 x 28 design cell, facing right, with the feet on y = 25.2. Parts: `shadow`, `root` (moves the whole body), `cape` / `hair` (follow with `delay`), `shield`, `arm_back`, `leg_back`, `leg_front`, `body`, `head`, `top`, `weapon`, `arm_front`, `arrow` (bows), `spark` (staves and wands), `smear` (swings). Palette letters (darkest first): skin `K k j`, hair `h H I`, metal `M N O Q`, primary `p P R`, secondary `s S T`, plus `l L` leather, `w` wood, `g G` gold, `b B` bone, `e` ink, `E` off-white, `r` red glow, `y` straw. Change a slot's letters in `palette` to recolour every piece. The written spec keeps the options in `kit`.

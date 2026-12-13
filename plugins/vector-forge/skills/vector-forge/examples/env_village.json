@@ -1,0 +1,388 @@
+{
+  "name": "village",
+  "size": [
+    256,
+    176
+  ],
+  "scale": 2,
+  "background": {
+    "depth": 0,
+    "role": "prop",
+    "seamless": false
+  },
+  "unity": {
+    "ppu": 16,
+    "pivot": [
+      0,
+      0
+    ]
+  },
+  "palette": {
+    "$base": "forge"
+  },
+  "parts": [
+    {
+      "id": "ground",
+      "shapes": [
+        {
+          "type": "ground",
+          "box": [
+            0,
+            0,
+            256,
+            176
+          ],
+          "ramp": [
+            "g2",
+            "g3",
+            "g1"
+          ],
+          "base": 0,
+          "patch": 34,
+          "seed": 4
+        },
+        {
+          "type": "decor",
+          "kind": "tuft",
+          "box": [
+            2,
+            2,
+            254,
+            174
+          ],
+          "count": 55,
+          "spacing": 11,
+          "seed": 3
+        },
+        {
+          "type": "decor",
+          "kind": "flower",
+          "box": [
+            2,
+            2,
+            254,
+            174
+          ],
+          "count": 22,
+          "spacing": 16,
+          "seed": 8
+        }
+      ]
+    },
+    {
+      "id": "road",
+      "shapes": [
+        {
+          "type": "masonry",
+          "kind": "cobble",
+          "box": [
+            0,
+            120,
+            256,
+            138
+          ],
+          "size": [
+            6,
+            6
+          ],
+          "ramp": [
+            "s1",
+            "s2",
+            "s3",
+            "n1"
+          ],
+          "mortar": "d1",
+          "seed": 2
+        },
+        {
+          "type": "masonry",
+          "kind": "flagstone",
+          "box": [
+            104,
+            82,
+            126,
+            120
+          ],
+          "size": [
+            7,
+            7
+          ],
+          "mortar": null,
+          "missing": 0.1,
+          "seed": 7
+        }
+      ]
+    },
+    {
+      "id": "house_left",
+      "shapes": [
+        {
+          "type": "building",
+          "box": [
+            20,
+            34,
+            84,
+            88
+          ],
+          "wall_kind": "timber",
+          "chimney": true,
+          "smoke": {
+            "keys": [
+              [
+                0,
+                0
+              ],
+              [
+                1,
+                1
+              ]
+            ],
+            "ease": "linear"
+          },
+          "seed": 1
+        }
+      ]
+    },
+    {
+      "id": "house_mid",
+      "shapes": [
+        {
+          "type": "building",
+          "box": [
+            94,
+            26,
+            140,
+            84
+          ],
+          "wall_kind": "planks",
+          "roof": [
+            "b0",
+            "b1",
+            "b2",
+            "b3"
+          ],
+          "door_at": 111,
+          "windows": [
+            99
+          ],
+          "seed": 2
+        }
+      ]
+    },
+    {
+      "id": "house_right",
+      "shapes": [
+        {
+          "type": "building",
+          "box": [
+            160,
+            40,
+            236,
+            90
+          ],
+          "wall_kind": "blocks",
+          "roof": [
+            "e0",
+            "e1",
+            "e2",
+            "e3"
+          ],
+          "chimney": 220,
+          "smoke": {
+            "keys": [
+              [
+                0,
+                0.5
+              ],
+              [
+                1,
+                1.5
+              ]
+            ],
+            "ease": "linear"
+          },
+          "seed": 3
+        }
+      ]
+    },
+    {
+      "id": "fence",
+      "shapes": [
+        {
+          "type": "fence",
+          "kind": "picket",
+          "start": [
+            8,
+            112
+          ],
+          "length": 84
+        },
+        {
+          "type": "fence",
+          "kind": "rail",
+          "start": [
+            150,
+            112
+          ],
+          "length": 100
+        }
+      ]
+    },
+    {
+      "id": "tree_a",
+      "shapes": [
+        {
+          "type": "tree",
+          "base": [
+            12,
+            168
+          ],
+          "r": 12,
+          "height": 38,
+          "seed": 6,
+          "sway": {
+            "values": [
+              0,
+              0.8,
+              0,
+              -0.8
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "tree_b",
+      "shapes": [
+        {
+          "type": "tree",
+          "kind": "pine",
+          "base": [
+            246,
+            170
+          ],
+          "r": 9,
+          "height": 40,
+          "seed": 2,
+          "sway": {
+            "values": [
+              0,
+              0.8,
+              0,
+              -0.8
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "well",
+      "shapes": [
+        {
+          "type": "prop",
+          "kind": "well",
+          "at": [
+            150,
+            168
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lamp",
+      "shapes": [
+        {
+          "type": "prop",
+          "kind": "lamp",
+          "at": [
+            96,
+            118
+          ],
+          "lit": {
+            "values": [
+              1,
+              0.85,
+              1,
+              0.92
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "barrels",
+      "shapes": [
+        {
+          "type": "prop",
+          "kind": "barrel",
+          "at": [
+            74,
+            112
+          ]
+        },
+        {
+          "type": "prop",
+          "kind": "crate",
+          "at": [
+            86,
+            114
+          ],
+          "size": 0.8
+        }
+      ]
+    },
+    {
+      "id": "bushes",
+      "shapes": [
+        {
+          "type": "tree",
+          "kind": "bush",
+          "base": [
+            44,
+            160
+          ],
+          "r": 7,
+          "seed": 3,
+          "sway": {
+            "values": [
+              0,
+              0.8,
+              0,
+              -0.8
+            ]
+          }
+        },
+        {
+          "type": "tree",
+          "kind": "bush",
+          "base": [
+            200,
+            162
+          ],
+          "r": 8,
+          "seed": 9,
+          "sway": {
+            "values": [
+              0,
+              0.8,
+              0,
+              -0.8
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "animations": {
+    "breeze": {
+      "frames": 4,
+      "durations": [
+        250,
+        250,
+        250,
+        250
+      ],
+      "tracks": {}
+    }
+  }
+}

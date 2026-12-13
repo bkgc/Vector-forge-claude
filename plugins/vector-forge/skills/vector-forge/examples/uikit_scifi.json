@@ -1,0 +1,13 @@
+{
+  "name": "scifi_ui",
+  "palette": "forge",
+  "uikit": {
+    "materials": ["steel", "dark", "bronze"],
+    "colors": ["red", "yellow", "blue", "green"],
+    "buttons": {"sizes": [[32, 12], [48, 16]]},
+    "frames": {"sizes": [16, 24, 32], "colors": ["white", "green", "orange", "cyan", "purple"]},
+    "bars": {"length": 48, "thickness": 7, "style": "slant", "levels": [100, 75, 50, 25, 0]},
+    "spinners": {"list": ["segments", "petals", "dots"], "colors": ["white"]},
+    "reference_resolution": [480, 270]
+  }
+}

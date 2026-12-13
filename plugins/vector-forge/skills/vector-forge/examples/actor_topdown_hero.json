@@ -1,0 +1,14 @@
+{
+  "name": "hero8",
+  "actor": {
+    "name": "hero",
+    "view": "topdown",
+    "directions": 8,
+    "hair": "short",
+    "weapon": "sword",
+    "colors": {"top": "a", "bottom": "w", "hair": "d", "accent": "o"},
+    "actions": {"idle": 6, "walk": 8, "run": 8, "attack": 6, "jump": 6, "hurt": 3, "death": 8, "death_normal": 8},
+    "shadow": "separate",
+    "naming": "action_Direction"
+  }
+}
