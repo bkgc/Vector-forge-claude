@@ -22,6 +22,8 @@ sys.path.insert(0, os.path.join(SKILL, "scripts"))
 import vectorforge as vf  # noqa: E402
 import vfcore as vc  # noqa: E402
 import vftrace  # noqa: E402
+import vfenv  # noqa: E402
+import vfkit  # noqa: E402
 from PIL import Image  # noqa: E402
 
 EXAMPLES = sorted(glob.glob(os.path.join(SKILL, "examples", "*.json")))
@@ -213,7 +215,7 @@ class Spec(unittest.TestCase):
 
 class Examples(unittest.TestCase):
     def test_every_example_renders_clean(self):
-        self.assertGreaterEqual(len(EXAMPLES), 20)
+        self.assertGreaterEqual(len(EXAMPLES), 40)
         tmp = tempfile.mkdtemp()
         for p in EXAMPLES:
             name = os.path.splitext(os.path.basename(p))[0]
@@ -223,7 +225,117 @@ class Examples(unittest.TestCase):
                     self.assertTrue(res["lint"], f"{name}: {LINT_EXPECTED[name]}")
                 else:
                     self.assertEqual(res["lint"], [], f"{name} lint: {res['lint']}")
-                self.assertTrue(os.path.exists(os.path.join(tmp, name, f"{res['name']}_sheet.svg")))
+                main = res["svg"] if isinstance(res.get("svg"), str) else os.path.join(tmp, name, f"{res['name']}_sheet.svg")  # tilesets write an atlas
+                self.assertTrue(os.path.exists(main))
+
+
+class Environments(unittest.TestCase):
+    """Backgrounds by layers and pieces, tilesets, scenery generators (vfenv, vfgen)."""
+
+    def test_blob_masks(self):
+        self.assertEqual(len(vfenv.BLOB_MASKS), 47)
+        self.assertEqual(vfenv.reduce_mask(255), 255)
+        self.assertEqual(vfenv.reduce_mask(2), 0)            # a corner alone does not count
+        self.assertEqual(vfenv.reduce_mask(1 | 2 | 4), 7)    # ... it does between its two edges
+
+    def test_tileset(self):
+        tmp = tempfile.mkdtemp()
+        res = vf.render(os.path.join(SKILL, "examples", "tileset_grass.json"), tmp)
+        self.assertEqual(res["lint"], [])
+        meta = read_json(res["json"])
+        self.assertEqual(len(meta["tiles"]), 47 * 3)
+        lookup = meta["meta"]["lookup"]
+        self.assertEqual(len(lookup), 256)
+        self.assertTrue(all(0 <= i < 47 for i in lookup.values()))
+        self.assertTrue(meta["meta"]["rule_tiles"])
+        for t in meta["tiles"][:5]:
+            self.assertTrue(os.path.exists(os.path.join(tmp, t["svg"])))
+
+    def test_background_pieces_and_wrap(self):
+        tmp = tempfile.mkdtemp()
+        res = vf.render(os.path.join(SKILL, "examples", "bg_forest_far.json"), tmp)
+        self.assertEqual(res["lint"], [])
+        d = res["pieces"] if isinstance(res["pieces"], str) else None
+        pj = d if d and d.endswith(".json") else glob.glob(os.path.join(tmp, "*_pieces", "*_pieces.json"))[0]
+        info = read_json(pj)
+        self.assertGreaterEqual(len(info["pieces"]), 5)      # the layer plus each tree as its own piece
+        for pc in info["pieces"]:
+            self.assertTrue(os.path.exists(os.path.join(os.path.dirname(pj), pc["png"])))
+        # the layer tiles horizontally: its left and right columns match
+        meta = read_json(tmp, res["name"] + "_sheet.json")
+        f = meta["frames"][0]["frame"]
+        im = load(tmp, res["name"] + "_sheet.png").crop((f["x"], f["y"], f["x"] + f["w"], f["y"] + f["h"]))
+        left = [im.getpixel((0, y))[3] for y in range(im.height)]
+        right = [im.getpixel((im.width - 1, y))[3] for y in range(im.height)]
+        self.assertLess(sum(abs(a - b) for a, b in zip(left, right)) / len(left), 24)
+
+    def test_haze_moves_colours_toward_the_sky(self):
+        d = spec(name="hz", background={"depth": 0.5, "haze": {"color": "c", "amount": 0.5}})
+        res, out = render_dict(d)
+        im = load(out, "hz_sheet.png")
+        r, g, b, a = im.getpixel((im.width // 2, im.height // 2))
+        want = [(int(x, 16) + int(y, 16)) / 2 for x, y in (("29", "f4"), ("36", "f4"), ("6f", "f4"))]
+        for got, w in zip((r, g, b), want):
+            self.assertAlmostEqual(got, w, delta=6)
+
+    def test_every_generator_has_an_example(self):
+        text = ""
+        for p in EXAMPLES:
+            with open(p, encoding="utf-8") as f:
+                text += f.read()
+        for kind in vf.GENERATOR_SHAPES:
+            with self.subTest(kind=kind):
+                self.assertIn(f'"type": "{kind}"', text)
+
+
+class Kit(unittest.TestCase):
+    """The chibi kit: every preset and monster composes into a valid, animated spec."""
+
+    def test_every_preset_and_monster_composes(self):
+        for name in vfkit.PRESETS:
+            with self.subTest(preset=name):
+                sp = vfkit.compose(name, name)
+                vf.validate(sp)
+                self.assertIn("idle", sp["animations"])
+                self.assertEqual(sp["kit"]["head"], vfkit.PRESETS[name]["head"])
+        for name in vfkit.MONSTERS:
+            with self.subTest(monster=name):
+                sp = vfkit.compose_monster(name, name)
+                vf.validate(sp)
+                self.assertEqual(sp["character"]["role"], "enemy")
+
+    def test_presets_render_clean(self):
+        # the examples cover knight, wizard, archer, goblin, skeleton, farmer, slime, bat, ghost
+        for name in ("princess", "dwarf", "reaper", "mushroom", "wisp"):
+            with self.subTest(preset=name):
+                sp = vfkit.compose_monster(name, name) if name in vfkit.MONSTERS else vfkit.compose(name, name)
+                res, _ = render_dict(sp)
+                self.assertEqual(res["lint"], [], f"{name}: {res['lint']}")
+
+    def test_enemy_telegraphs_and_player_responds(self):
+        hero = vfkit.compose("h", "knight")["animations"]["attack"]["durations"]
+        foe = vfkit.compose("e", "orc")["animations"]["attack"]["durations"]
+        self.assertLessEqual(hero[0], 120)
+        self.assertGreaterEqual(foe[0], 200)
+
+    def test_slots_recolour_every_piece(self):
+        red = vfkit.compose("a", "knight", primary="red")["palette"]
+        blue = vfkit.compose("a", "knight", primary="blue")["palette"]
+        self.assertNotEqual(red["P"], blue["P"])
+        self.assertEqual(red["N"], blue["N"])
+
+    def test_bad_options_and_cli(self):
+        with self.assertRaises(ValueError):
+            vfkit.compose("x", head="nope")
+        with self.assertRaises(ValueError):
+            vfkit.compose_monster("x", "dragon")
+        out = os.path.join(tempfile.mkdtemp(), "hero.json")
+        vfkit.write_kit_spec(out, None, {"head": "elf", "weapon": "bow"})
+        sp = read_json(out)
+        self.assertEqual(sp["name"], "hero")
+        self.assertEqual(sp["kit"]["weapon"], "bow")
+        self.assertIn("shoot", sp["animations"])
+        self.assertIn("presets:", vfkit.describe())
 
 
 def golden_hashes():

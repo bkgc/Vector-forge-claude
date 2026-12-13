@@ -123,6 +123,27 @@ Every shape has a `type` and may have:
 | `gradient` | `box`, `colors` (or `from` + `to`), `direction` (`vertical`/`horizontal`), `radius` |
 | `text` | `text`, `pos` or `center`, `size` (cap height), `fill`, `weight`, `align`, `spacing`, `italic`, `outline` (colour), `outline_width`, `shadow` (colour), `shadow_offset`. The font covers A–Z, a–z, digits, punctuation and Spanish accents (`ÁÉÍÓÚÜÑ ¡¿`) |
 
+**World generators** (one shape, many curves; all are seeded, so the same `seed` gives the same art):
+
+| type | fields |
+|---|---|
+| `ridge` | seamless skyline across the canvas: `base`, `amp`, `seed`, `octaves`, `bottom`, `fill`, `shade` (colour or `true`), `highlight`, `highlight_width`, `pieces` / `trees` `{shape: pine\|round\|bush\|rock\|house\|spire\|cloud, spacing, jitter, height, width, sink, fill, highlight, shadow, seed}`, animatable `sway` |
+| `scatter` | specks that wrap sideways: `box`, `count`, `fill`, `bright`, `size`, `period`, `shape` (`dot` \| `window`), animatable `phase` (twinkle) |
+| `ground` | `box`, `ramp`, `base`, `patch`, `strength`, `seed` |
+| `foliage` | `center`, `r`, `density`, `squash`, `specks`, `sway` |
+| `tree` | `base`, `kind` (`round` \| `pine` \| `bush`), `r`, `height`, `leaves`, `bark`, `clumps`, `sway` |
+| `rock` | `center`, `r`, `squash`, `facets`, `moss`, `cracks`, `ramp` |
+| `masonry` | `box`, `kind` (`bricks` \| `blocks` \| `shingles` \| `flagstone` \| `cobble` \| `planks`), `size`, `ramp`, `mortar`, `gap`, `missing`, `chip`, `moss`, `dir`, `nails` |
+| `decor` | `box`, `kind` (`tuft` \| `flower` \| `pebble` \| `sparkle`), `count`, `spacing`, `colors` |
+| `window`, `door` | `box`, `lit`, `arch`; door `open`, `knob` |
+| `water` | `box`, `shape` (`pond` \| `rect`), `lobes`, `jitter`, `bank`, animatable `phase` (ripples) |
+| `fence` | `start`, `length`, `kind` (`rail` \| `picket` \| `stone`), `height`, `spacing` |
+| `crops` | `box`, `plant` (`sprout` \| `leafy` \| `wheat` \| `carrot` \| `pumpkin` \| `flower`), `soil`, `colors`, `spacing`, `sway` |
+| `building` | `box`, `roof`, `wall`, `wood`, `stone`, `wall_kind` (`planks` \| `blocks` \| `bricks` \| `timber`), `roof_height`, `chimney`, animatable `smoke`, `door_at`, `door_width`, `door_open`, `arch`, `windows`, `lit` |
+| `prop` | `at`, `kind` (`barrel` \| `crate` \| `pot` \| `sack` \| `lamp` \| `sign` \| `well` \| `stump`), `size`, animatable `lit` |
+
+A part may also have `clip_box: [x0, y0, x1, y1]`: a fixed window its shapes move inside (water streaks, scrolling panels).
+
 **Animated shape fields.** Any shape field can change over an animation: `{"keys": [[0, a], [1, b]], "ease": "smooth"}` or `{"values": [one per frame]}`. Use it for a flame's `seed`, a wave's `phase`, a ring's `r`, a bar's `box`.
 
 ## Particles
@@ -169,3 +190,23 @@ Positions are in canvas units; `life` and `start` are in frames; colours run hot
 ## Output JSON (`<name>_sheet.json`)
 
 Aseprite-style: `frames` (array of `{filename, frame: {x, y, w, h}, duration}`), `meta.frameTags` (`{name, from, to, direction, loop}`), `meta.size`, `meta.cell` (cell size in pixels), `meta.app: "VectorForge"`, `meta.design` (cell in design units and the scale), `meta.svg` (folder of the per-frame SVGs), `meta.unity` (`ppu` already multiplied by `scale`, `pivot`), and for 9-slice `meta.unity_border_LBRT` and `meta.godot_patch_margins` in pixels.
+
+## Backgrounds (`background`)
+
+```json
+"background": {"depth": 0.45, "scene": "forest", "role": "layer", "haze": {"color": "e", "amount": 0.35}, "pieces": true}
+```
+
+`depth` 1 (sky) … 0 (gameplay plane) … -1 (foreground); `role` `sky` | `layer` | `foreground` | `prop`; `haze` mixes every colour, gradients included, toward the sky colour; `scene` groups layers for the scene lint; `pieces: false` skips the `<name>_pieces/` export.
+
+## Tilesets (`tileset`)
+
+```json
+"size": [32, 48], "tileset": {"tile": 16, "variants": 3, "columns": 8, "preview_background": "8"}
+```
+
+The source is 2 x 3 tiles: top-left a thumbnail, top-right the inner corners, a 2 x 2 island below. With `variants` > 1, the first animation's frames are the variants (use `"variant"` tracks or `{"values": [...]}` fields). Outputs: `<name>_tileset.png/.svg/.json`, `svg/<name>_tile_XX_mM.svg`, `<name>_source.svg`, `<name>_demo.svg`, `<name>_preview.png`. The JSON gives each tile's `mask`, `variant` and rectangle, `meta.lookup` (any 8-neighbour mask, N=1 NE=2 E=4 SE=8 S=16 SW=32 W=64 NW=128, to a tile index) and `meta.rule_tiles` for Unity's Rule Tile.
+
+## Kit characters (`vectorforge.py kit`)
+
+`kit` writes an ordinary spec, so everything above applies to it. The pieces live in a 28 x 28 design cell, facing right, with the feet on y = 25.2. Parts: `shadow`, `root` (moves the whole body), `cape` / `hair` (follow with `delay`), `shield`, `arm_back`, `leg_back`, `leg_front`, `body`, `head`, `top`, `weapon`, `arm_front`, `arrow` (bows), `spark` (staves and wands), `smear` (swings). Palette letters (darkest first): skin `K k j`, hair `h H I`, metal `M N O Q`, primary `p P R`, secondary `s S T`, plus `l L` leather, `w` wood, `g G` gold, `b B` bone, `e` ink, `E` off-white, `r` red glow, `y` straw. Change a slot's letters in `palette` to recolour every piece. The written spec keeps the options in `kit`.

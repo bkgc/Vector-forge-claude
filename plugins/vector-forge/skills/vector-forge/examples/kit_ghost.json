@@ -1,0 +1,305 @@
+{
+ "name": "kit_ghost",
+ "character": {
+  "genre": "platformer",
+  "role": "enemy",
+  "body": "creature",
+  "equipment": false,
+  "max_colors": 16,
+  "strike_frame": {
+   "attack": 1
+  }
+ },
+ "size": [
+  28,
+  28
+ ],
+ "scale": 2,
+ "margin": [
+  8,
+  8,
+  8,
+  0
+ ],
+ "palette": {
+  "$base": "forge",
+  "l": "#6b3d2e",
+  "L": "#9a5f3c",
+  "w": "#9a5f3c",
+  "g": "#c5862b",
+  "G": "#f2c650",
+  "e": "#1b1424",
+  "E": "#f4efe4",
+  "b": "#ddd3bd",
+  "B": "#f6f0e0",
+  "x": "#1b1424",
+  "r": "#c94448",
+  "y": "#f2c650",
+  "K": "#c06f52",
+  "k": "#eba77f",
+  "j": "#ffd6ad",
+  "h": "#3b2326",
+  "H": "#6b3d2e",
+  "I": "#9a5f3c",
+  "M": "#555a6e",
+  "N": "#8d93a8",
+  "O": "#c8cde0",
+  "Q": "#f4efe4",
+  "p": "#1f2350",
+  "P": "#34408f",
+  "R": "#5571c9",
+  "s": "#b5b0b0",
+  "S": "#d9d3c9",
+  "T": "#f4efe4"
+ },
+ "outline": {
+  "color": "x",
+  "width": 0.55
+ },
+ "unity": {
+  "ppu": 16,
+  "pivot": [
+   0.5,
+   0.078
+  ]
+ },
+ "kit": {
+  "monster": "ghost",
+  "skin": "human",
+  "hair": "brown",
+  "metal": "steel",
+  "primary": "blue",
+  "secondary": "white"
+ },
+ "parts": [
+  {
+   "id": "shadow",
+   "pivot": [
+    14,
+    25.2
+   ],
+   "shapes": [
+    {
+     "type": "ellipse",
+     "fill": "x",
+     "box": [
+      8.4,
+      24.6,
+      20.4,
+      26
+     ],
+     "opacity": 0.2,
+     "outline": false
+    }
+   ]
+  },
+  {
+   "id": "body",
+   "pivot": [
+    14,
+    16
+   ],
+   "shapes": [
+    {
+     "type": "path",
+     "fill": "T",
+     "d": "M7.6 22.6 C7 14 9.2 7.4 14.4 7.4 C19.6 7.4 21.8 13 21.2 21.4 C20.2 23 19.2 21.6 18.4 22.8 C17.4 24.4 16.2 22.4 15.2 23.6 C14 25 12.8 22.6 11.6 23.8 C10.4 25 9.2 22.4 7.6 22.6 Z",
+     "shade": {
+      "dir": "tl",
+      "amount": 0.25
+     },
+     "gloss": {
+      "opacity": 0.5,
+      "size": 0.3
+     }
+    },
+    {
+     "type": "ellipse",
+     "fill": "e",
+     "box": [
+      14.8,
+      11.6,
+      16.6,
+      14.6
+     ],
+     "outline": false
+    },
+    {
+     "type": "ellipse",
+     "fill": "e",
+     "box": [
+      18,
+      11.8,
+      19.4,
+      14.4
+     ],
+     "outline": false
+    },
+    {
+     "type": "ellipse",
+     "fill": "e",
+     "box": [
+      15.8,
+      16,
+      18.2,
+      18.6
+     ],
+     "outline": false
+    }
+   ]
+  }
+ ],
+ "animations": {
+  "idle": {
+   "frames": 4,
+   "durations": [
+    240,
+    200,
+    240,
+    200
+   ],
+   "tracks": {
+    "body": {
+     "y": [
+      -1,
+      -2,
+      -3,
+      -2
+     ],
+     "rot": [
+      0,
+      -3,
+      0,
+      3
+     ],
+     "opacity": 0.9
+    }
+   }
+  },
+  "walk": {
+   "frames": 6,
+   "fps": 10,
+   "tracks": {
+    "body": {
+     "y": [
+      -1,
+      -2,
+      -3,
+      -3,
+      -2,
+      -1
+     ],
+     "rot": 8,
+     "x": [
+      0,
+      0,
+      1,
+      1,
+      0,
+      0
+     ],
+     "opacity": 0.9
+    }
+   }
+  },
+  "attack": {
+   "frames": 5,
+   "loop": false,
+   "durations": [
+    260,
+    60,
+    120,
+    100,
+    100
+   ],
+   "tracks": {
+    "body": {
+     "sx": [
+      0.9,
+      1.15,
+      1.1,
+      1,
+      1
+     ],
+     "sy": [
+      1.1,
+      0.88,
+      0.92,
+      1,
+      1
+     ],
+     "x": [
+      -3,
+      4,
+      5,
+      2,
+      0
+     ],
+     "y": [
+      -2,
+      -1,
+      -1,
+      -2,
+      -2
+     ]
+    }
+   }
+  },
+  "hurt": {
+   "frames": 3,
+   "loop": false,
+   "durations": [
+    80,
+    120,
+    120
+   ],
+   "tracks": {
+    "body": {
+     "x": [
+      -3,
+      -1,
+      0
+     ],
+     "fade": [
+      0.4,
+      0.2,
+      0
+     ]
+    }
+   }
+  },
+  "death": {
+   "frames": 5,
+   "loop": false,
+   "durations": [
+    100,
+    100,
+    120,
+    140,
+    300
+   ],
+   "tracks": {
+    "body": {
+     "y": [
+      -2,
+      -4,
+      -6,
+      -8,
+      -9
+     ],
+     "fade": [
+      0.1,
+      0.3,
+      0.55,
+      0.8,
+      0.95
+     ]
+    }
+   }
+  }
+ },
+ "effects": {
+  "flash": "E",
+  "silhouette": "x"
+ }
+}

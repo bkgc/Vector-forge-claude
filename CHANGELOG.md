@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **Worlds** (`scripts/vfenv.py`): `background` specs (depth, haze, scene, role) with seamless `ridge` skylines (pines, round trees, bushes, rocks, houses, spires, cumulus clouds) and twinkling `scatter`; every part and ridge piece is exported on its own (`<name>_pieces/` + `<name>_pieces.json`); background and scene lint (contrast by depth, haze, seams, busy textures, loop timing, layer order). `tileset` specs: a 2 x 3 tile source cut into the 47 blob-autotile cases with variants, atlas PNG and SVG, one SVG per tile, bitmask lookup, Unity Rule Tile rules, a demo map and seam lint.
+- **Scenery generators** (`scripts/vfgen.py`): `ground`, `foliage`, `tree`, `rock`, `masonry` (bricks, blocks, shingles, flagstone, cobble, planks), `decor`, `window`, `door`, `water`, `fence`, `crops`, `building` (with chimney smoke) and `prop` (barrel, crate, pot, sack, lamp, sign, well, stump), with animatable sway, ripples, smoke and light. Parts take `clip_box`.
+- **Chibi kit** (`scripts/vfkit.py`, `vectorforge.py kit`): SpriteForge's kit redrawn in vectors, with the same slots, pieces, 24 presets, 5 monsters and animation timing.
+- Examples: a forest scene in six parallax layers plus a waterfall and fireflies, a grass tileset, props, a village, a farm, seven kit characters and three kit monsters.
+
 ### 0.1.0 (first version)
 - **Vector core** (`scripts/vfcore.py`): paths (lines, cubic curves), affine transforms, linear and radial gradients, clip groups, nonzero and even-odd fills, an SVG writer (still and SMIL-animated) and an anti-aliased rasteriser to PNG at any size. Only Pillow is needed.
 - **Vector font** (`scripts/vffont.py`): upper and lower case, digits, punctuation and Spanish accents, with weight, italic, outline and shadow.

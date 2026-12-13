@@ -24,7 +24,12 @@ The spec format is the same idea as SpriteForge's (parts, pivots, parents, track
    - `ui_panel.json`, `ui_bar.json` + `ui_bar_fill.json`, `ui_icons.json`, `ui_cursor.json`, `ui_banner.json`: panel, bar frame and fills with a damage trail, an icon set, a bobbing cursor, a title banner with vector text (`¡VICTORIA!`)
    - `vfx_explosion.json`, `vfx_fire.json`, `vfx_slash.json`, `vfx_hit.json`, `vfx_dust.json`, `vfx_particles.json`: effects with white-hot cores, cooling ramps, erosion, rings and particles
 
+   - **Worlds** (backgrounds, tilesets and scenery, see *World rules* below): `bg_sky`, `bg_clouds`, `bg_mountains`, `bg_forest_far`, `bg_forest_near`, `bg_foreground` (one forest scene in parallax layers), `bg_waterfall` and `bg_fireflies` (animated props for those layers), `tileset_grass` (a 47-tile autotile set with 3 variants), `env_props`, `env_village`, `env_farm` (scenery generators: ground, paths, walls, doors, windows, houses with smoke, fences, crops, a pond, trees, rocks and props)
+   - **Kit characters**: `kit_knight`, `kit_wizard`, `kit_archer`, `kit_goblin`, `kit_skeleton`, `kit_farmer`, `kit_custom` and the monsters `kit_slime`, `kit_bat`, `kit_ghost`. Make any other with the kit (below) instead of drawing from zero
+
    `python "<skill dir>/scripts/vectorforge.py" template <kind> art/<name>.json` copies any example as a starting point (`template --list`).
+
+   **Chibi kit.** `vectorforge.py kit art/hero.json --preset knight` writes a complete, animated character spec (idle, walk, walk_left, jump, attack or shoot, hurt, death) from vector pieces. Presets: knight, soldier, warrior, wizard, rogue, archer, princess, viking, goblin, orc, skeleton, elf, dwarf, paladin, cleric, monk, witch, ninja, pirate, farmer, ranger, necromancer, reaper, demon, and the monsters slime, bat, ghost, mushroom, wisp. Mix pieces with `--head --top --body --arms --legs --weapon --shield` and recolour with `--skin --hair --primary --secondary --metal`; `--role enemy` gives attacks a 260 ms wind-up. `kit --list` prints every option. Edit the written spec freely afterwards.
 3. **Render**:
    ```
    python "<skill dir>/scripts/vectorforge.py" render art/<name>.json --out art/<name>
@@ -126,6 +131,15 @@ Every effect spec gets a `"vfx"` block: `{"blend": "additive" | "normal", "layer
 - **Seamless loops** for fire and auras: looping keyframes, cycled `variants`, `"wrap": true` particles.
 - **Secondary particles**: `"particles": {...}` on a part emits dots, streaks or stars that fly out in arcs (`count`, `origin`, `angle`, `speed`, `drag`, `gravity`, `life`, `start`, `colors`, `size`, `floor`, `wrap`, `seed`, `shape`).
 - **Unity**: `"blend": "additive"` imports with the `VectorForge/Additive` material in `<name>_VFX.prefab`. Leave random sparks to Unity's Particle System with sprites from `vfx_particles.json` (*Tools → VectorForge → VFX → Create Spark Particles From Selected Sprite*). *Tools → VectorForge → Create Sorting Layers* adds Background < GroundFX < Characters < VFX < Foreground.
+
+## World rules (backgrounds, tilesets, scenery)
+
+- **Always by pieces.** Build scenery and backgrounds from separate parts, like pieces to assemble: each house, tree, rock, fence, wall and prop is its own part, with more detail per piece. A `background` spec also exports every part and every ridge piece (each tree, cloud, rock) as its own SVG and PNG in `<name>_pieces/`, with positions in `<name>_pieces.json`, so the scene can be re-assembled or rearranged in the engine.
+- **Alive where possible.** Give the scene slow loops: trees and bushes `sway`, water `phase`, chimney `smoke`, lamps `lit`, twinkling stars, fireflies, a waterfall. Loops of 150 ms or more per frame; lint checks it.
+- **Parallax by depth.** `"background": {"depth": 0.7, "scene": "forest", "haze": {"color": "e", "amount": 0.5}, "role": "layer"}`. `depth` goes from 1 (sky) through 0 (the gameplay plane) to -1 (foreground). Farther layers get more haze (lower contrast, closer to the sky colour), fewer details and slower scroll; the foreground is darkest. Lint checks contrast for the depth, the seam when a layer wraps, busy textures behind the action, and, when several layers of one `scene` render together, that there are at least three and that they fade toward the sky.
+- **Seamless layers.** `ridge` and `scatter` wrap sideways, so a layer tiles horizontally with no seam.
+- **Tilesets.** A tileset source is 2 x 3 tiles (`"size": [2T, 3T]`, `"tileset": {"tile": T, "variants": n}`): top-left a thumbnail, top-right the inner corners (a full tile with corner holes), and a 2 x 2 island below. VectorForge cuts it into the 47 blob-autotile cases per variant: `<name>_tileset.png/.svg`, one SVG per tile, `<name>_tileset.json` with the 8-neighbour bitmask lookup and Unity Rule Tile rules, and `<name>_demo.svg` + `<name>_preview.png` with a demo map. Tiles must match at the edges; lint checks the seams.
+- Keep the gameplay plane readable: the characters must stand out from everything behind them.
 
 ## Tracing a picture (`vectorize` and `image`)
 
