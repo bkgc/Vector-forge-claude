@@ -1,0 +1,37 @@
+{
+  "name": "party",
+  "actor": [
+    {
+      "name": "knight",
+      "view": "side",
+      "mirror": true,
+      "hat": "helmet",
+      "plume": true,
+      "weapon": "sword",
+      "shield": true,
+      "cape": true,
+      "colors": {"top": "m", "cape": "c", "accent": "o"},
+      "actions": {"IDLE": 10, "RUN": 16, "ATTACK": 7, "HURT": 3, "jump": 6, "combo": 10, "block": 3, "death": 10}
+    },
+    {
+      "name": "mage",
+      "view": "side",
+      "hat": "wizard",
+      "hair": "long",
+      "weapon": "staff",
+      "element": "arcane",
+      "colors": {"top": "p", "cape": "b", "hair": "n"},
+      "actions": {"idle": 6, "walk": 8, "cast": 8, "dash": 4, "hurt": 3, "stun": 6, "death": 10}
+    },
+    {
+      "name": "archer",
+      "view": "side",
+      "hair": "ponytail",
+      "hat": "band",
+      "weapon": "bow",
+      "element": "nature",
+      "colors": {"top": "e", "hair": "r", "accent": "c"},
+      "actions": {"idle": 6, "run": 8, "shoot": 7, "attack": 6, "hurt": 3, "cheer": 6, "death_normal": 8}
+    }
+  ]
+}

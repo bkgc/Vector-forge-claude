@@ -26,6 +26,7 @@ import vfenv  # noqa: E402
 import vfkit  # noqa: E402
 import vfinterior  # noqa: E402
 import vfscene  # noqa: E402
+import vfactor  # noqa: E402
 from PIL import Image  # noqa: E402
 
 EXAMPLES = sorted(glob.glob(os.path.join(SKILL, "examples", "*.json")))
@@ -562,6 +563,127 @@ class Scenery(unittest.TestCase):
         for i, sc in enumerate(bad):
             with self.subTest(case=i), self.assertRaises(vf.SpecError):
                 vfscene.validate_scenery({"name": "x", "palette": "forge", "scenery": sc}, vf.HELPERS)
+
+
+class Actors(unittest.TestCase):
+    """Procedural characters, animals and mushrooms drawn as vectors (vfactor)."""
+
+    def test_side_party_example(self):
+        tmp = tempfile.mkdtemp()
+        res = vf.render(os.path.join(SKILL, "examples", "actor_side_party.json"), tmp)
+        self.assertEqual(res["lint"], [])
+        self.assertEqual(set(res["actors"]), {"knight", "mage", "archer"})
+        doc = read_json(tmp, "knight_sheet.json")
+        tags = {t["name"]: t for t in doc["meta"]["frameTags"]}
+        self.assertEqual(tags["RUN_Right"]["to"] - tags["RUN_Right"]["from"] + 1, 16)   # per-action frame counts
+        self.assertFalse(tags["ATTACK_Right"]["loop"])
+        self.assertTrue(tags["IDLE_Left"]["loop"])
+        self.assertEqual(doc["meta"]["cell"], {"w": 80, "h": 80})                       # 40 units at scale 2
+        self.assertEqual(doc["meta"]["unity"]["ppu"], 32)
+        self.assertIn("strike", {e["name"] for e in doc["meta"]["actor"]["events"]["ATTACK_Right"]})
+        self.assertEqual(read_json(tmp, "knight_flash_sheet.json")["meta"]["variant_of"], "knight")
+        self.assertEqual(read_json(tmp, "knight_shadow_sheet.json")["meta"]["layer_of"], "knight")
+        self.assertEqual(read_json(tmp, "mage_projectile_sheet.json")["meta"]["cell"], {"w": 32, "h": 32})
+        for f in ("knight_sheet.svg", "knight_IDLE_Right.svg", "svg/knight_RUN_Left_3.svg", "knight_portrait.svg",
+                  "knight_portrait_framed.png", "strips/knight/Knight-RUN-Left.png",
+                  "strips/knight/Knight-Death-Right_Shadow.png", "grids/knight_combo_grid.png",
+                  "gifs/archer_shoot.gif", "knight_stunfx_sheet.png"):
+            self.assertTrue(os.path.exists(os.path.join(tmp, f)), f)
+        with open(os.path.join(tmp, "knight_IDLE_Right.svg"), encoding="utf-8") as fh:
+            svg = fh.read()
+        self.assertIn("<animate", svg)
+        self.assertIn("Gradient", svg)                                          # shaded parts, not flat fills
+        with Image.open(os.path.join(tmp, "knight_portrait_framed.png")) as im:
+            self.assertEqual(im.size, (104, 104))
+
+    def test_mirror_shares_the_pivot(self):
+        pal = vf.build_palette("forge")
+        col = lambda c: vf.color(pal, c)  # noqa: E731
+        A = vfactor.resolve({"name": "k", "mirror": True, "weapon": "sword"}, {"name": "k"}, col)
+        right, _, _, _ = vfactor.render_frame(A, "E", "idle", 0, 6)
+        left, _, _, _ = vfactor.render_frame(A, "W", "idle", 0, 6)
+        r = vc.nodes_bbox(right)
+        l_ = vc.nodes_bbox(left)
+        c = A["cx"] + 0.5
+        self.assertAlmostEqual(r[0] - c, c - l_[2], places=6)
+        self.assertAlmostEqual(r[3], l_[3], places=6)
+
+    def test_topdown_and_animals(self):
+        tmp = tempfile.mkdtemp()
+        res = vf.render(os.path.join(SKILL, "examples", "actor_topdown_hero.json"), tmp)
+        doc = read_json(tmp, "hero_sheet.json")
+        self.assertEqual(len(doc["meta"]["actor"]["directions"]), 8)
+        self.assertEqual(len(doc["meta"]["frameTags"]), 8 * 8)
+        self.assertTrue(os.path.exists(os.path.join(tmp, "strips", "hero", "Walk_UpLeft.png")))
+        self.assertEqual(len(res["grids"]), 8)
+        tmp2 = tempfile.mkdtemp()
+        res = vf.render(os.path.join(SKILL, "examples", "actor_animals.json"), tmp2)
+        self.assertEqual(len(res["actors"]), 8)
+        bear = read_json(tmp2, "bear_sheet.json")
+        self.assertEqual(bear["meta"]["actor"]["species"], "bear")
+        self.assertIn("stand", {t["name"] for t in bear["meta"]["frameTags"]})
+        self.assertFalse(os.path.exists(os.path.join(tmp2, "bear_portrait.png")))   # portraits are for humanoids
+        tmp3 = tempfile.mkdtemp()
+        vf.render(os.path.join(SKILL, "examples", "actor_mushroom.json"), tmp3)
+        shroom = read_json(tmp3, "Mushroom_sheet.json")
+        events = [e["name"] for evs in shroom["meta"]["actor"]["events"].values() for e in evs]
+        self.assertIn("stun", events)
+        self.assertFalse([f for f in os.listdir(tmp3) if "projectile" in f])
+
+    def test_every_rig_draws_inside_its_cell(self):
+        pal = vf.build_palette("forge")
+        col = lambda c: vf.color(pal, c)  # noqa: E731
+        cases = [{"name": n, "kind": "animal", "species": n} for n in vfactor.SPECIES]
+        cases.append({"name": "m", "kind": "mushroom", "variant": 2})
+        cases += [{"name": "h", "view": "topdown", "directions": 4, "weapon": w, "hat": h, "hair": hr}
+                  for w, h, hr in (("axe", "horns", "spiky"), ("spear", "hood", "long"), ("hammer", "band", "bald"),
+                                   ("dagger", "none", "ponytail"))]
+        for a in cases:
+            with self.subTest(actor=a["name"]):
+                A = vfactor.resolve(a, {"name": "x"}, col)
+                for act in A["actions"]:
+                    for i in range(act["frames"]):
+                        fr, sh, _, _ = vfactor.render_frame(A, A["dirs"][0], act["motion"], i, act["frames"])
+                        self.assertTrue(fr)
+                        x0, y0, x1, y1 = vc.nodes_bbox(fr)
+                        self.assertGreater(x1, x0)
+                        self.assertLess(y0, A["gy"])
+
+    def test_export_scales_and_baked_shadow(self):
+        d = {"name": "duo", "scale": 1, "export_scales": [3],
+             "actor": {"name": "rogue", "shadow": "baked", "weapon": "dagger", "actions": {"idle": 2, "attack": 4},
+                       "portrait": False, "gif": False}}
+        res, out = render_dict(d)
+        self.assertEqual(res["actors"]["rogue"]["cell_px"], [40, 40])
+        self.assertTrue(os.path.exists(os.path.join(out, "x3", "rogue_sheet.png")))
+        with Image.open(os.path.join(out, "x3", "rogue_sheet.png")) as im:
+            self.assertEqual(im.size, (4 * 120, 2 * 120))
+        self.assertFalse(os.path.exists(os.path.join(out, "rogue_shadow_sheet.png")))
+        self.assertFalse(os.path.exists(os.path.join(out, "gifs")))
+
+    def test_bad_actor(self):
+        bad = [
+            {"kind": "robot"},
+            {"kind": "animal", "species": "cat"},
+            {"kind": "animal", "species": "bird", "variant": 7},
+            {"kind": "animal", "species": "fox", "view": "topdown"},
+            {"view": "topdown", "directions": 6},
+            {"view": "side", "directions": 4},
+            {"hat": "crown"},
+            {"weapon": "laser"},
+            {"actions": {"fly": 4}},
+            {"actions": {"idle": 40}},
+            {"colors": {"top": "nope"}},
+            {"size": [8, 8]},
+            {"shadow": "soft"},
+            {"wings": True},
+        ]
+        for i, a in enumerate(bad):
+            with self.subTest(case=i), self.assertRaises(vf.SpecError):
+                vfactor.validate({"name": "x", "actor": a}, vf.HELPERS)
+        for extra in ({"scale": 0}, {"export_scales": [20]}, {"tiles": 1}):
+            with self.subTest(extra=extra), self.assertRaises(vf.SpecError):
+                vfactor.validate(dict({"name": "x", "actor": {}}, **extra), vf.HELPERS)
 
 
 class Kit(unittest.TestCase):
