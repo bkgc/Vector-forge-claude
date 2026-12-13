@@ -1,0 +1,17 @@
+{
+  "name": "town",
+  "palette": "forge",
+  "scenery": {
+    "export_scales": [1, 2, 3],
+    "outline": "ink",
+    "side": {"themes": ["industrial", {"rust": {"base": "industrial", "cap": ["r0", "w1", "r2", "r3"], "body": ["w0", "r0", "r1", "w1"]}}],
+             "background": [{"name": "bg", "darken": 0.5, "tint": "p1", "amount": 0.4}], "far": true},
+    "topdown": {"themes": ["dirt", "water", "plateau", "stone"], "curves": true},
+    "sky": {"ramp": ["p1", "p2", "c2", "c3"], "night_ramp": ["ink", "b0", "p0", "p1"], "height": 96},
+    "skyline": {"layers": 3, "width": 256, "height": 96, "ramp": ["p0", "p1", "m1"], "tint": "c3", "windows": "o1"},
+    "facades": ["brick", "glass", "wood", "panel"],
+    "props": ["lamp", "traffic_light", "pole", "street_sign", "bin", "trash_bag", "hydrant", "bench", "cone",
+              "round_tree", "bush"],
+    "night": {"darken": 0.42, "tint": "b0", "amount": 0.45}
+  }
+}

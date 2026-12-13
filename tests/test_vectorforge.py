@@ -25,6 +25,7 @@ import vftrace  # noqa: E402
 import vfenv  # noqa: E402
 import vfkit  # noqa: E402
 import vfinterior  # noqa: E402
+import vfscene  # noqa: E402
 from PIL import Image  # noqa: E402
 
 EXAMPLES = sorted(glob.glob(os.path.join(SKILL, "examples", "*.json")))
@@ -413,6 +414,154 @@ class Interiors(unittest.TestCase):
         for i, it in enumerate(bad):
             with self.subTest(case=i), self.assertRaises(vf.SpecError):
                 vfinterior.validate_interior({"name": "x", "palette": "forge", "interior": it})
+
+
+class Scenery(unittest.TestCase):
+    """Level packs by pieces: terrain autotiles, platforms, sky and skyline, facades, living props, items (vfscene)."""
+
+    def test_city_example(self):
+        tmp = tempfile.mkdtemp()
+        res = vf.render(os.path.join(SKILL, "examples", "scenery_city.json"), tmp)
+        self.assertEqual(res["lint"], [])
+        self.assertEqual(res["sizes"], [16, 32, 48])
+        doc = read_json(tmp, "town_32_atlas.json")
+        self.assertEqual(doc["meta"]["kind"], "scenery_atlas")
+        names = {sp["name"] for sp in doc["sprites"]}
+        for want in ("town_32_facade_brick_window", "town_32_prop_bench", "town_32_platform_rust_left",
+                     "town_32_skyline1_building1"):
+            self.assertIn(want, names)
+        light = next(a for a in doc["meta"]["animations"] if a["name"] == "prop_traffic_light")
+        self.assertEqual(len(light["sprites"]), 8)                   # green, amber, red, held
+        self.assertTrue(all(n in names for n in light["sprites"]))
+        self.assertNotIn("prop_lamp", [a["name"] for a in doc["meta"]["animations"]])  # a lamp buzzes at night
+        night = read_json(tmp, "town_32_night_atlas.json")
+        self.assertEqual(night["meta"]["lighting"], "night")
+        self.assertIn("prop_lamp", [a["name"] for a in night["meta"]["animations"]])
+        lamp = next(sp for sp in night["sprites"] if sp["name"] == "town_32_night_prop_lamp")
+        self.assertEqual((lamp["w"], lamp["h"], lamp["pivot"]), (32, 96, [0.5, 0.0]))
+        with Image.open(os.path.join(tmp, "town_32_atlas.png")) as im:
+            self.assertEqual(im.size, (doc["meta"]["size"]["w"], doc["meta"]["size"]["h"]))
+        ts = read_json(tmp, "town_48_side_rust_tileset.json")
+        self.assertEqual(len(ts["tiles"]), 47)
+        self.assertEqual(len(ts["meta"]["lookup"]), 256)
+        self.assertEqual(ts["meta"]["scenery"]["theme"], "rust")
+        self.assertTrue(ts["meta"]["rule_tiles"])
+        with open(os.path.join(tmp, ts["meta"]["svg"]), encoding="utf-8") as f:
+            svg = f.read()
+        self.assertIn("<use ", svg)                                  # the source is drawn once and reused
+        self.assertLess(len(svg), 600_000)
+        top = read_json(tmp, "town_16_top_water_curves_tileset.json")
+        self.assertEqual(top["meta"]["scenery"]["over"], "ground_grass")
+        sky = read_json(tmp, "town_16_night_skyline2_sheet.json")
+        self.assertEqual(sky["meta"]["frameTags"][0]["to"], 3)       # night windows switch on and off
+        with open(os.path.join(tmp, "town_side_demo.svg"), encoding="utf-8") as f:
+            demo = f.read()
+        self.assertIn("<animate", demo)
+        self.assertLess(len(demo), 3_000_000)
+        self.assertTrue(os.path.exists(res["gif"]))
+        self.assertTrue(os.path.exists(os.path.join(tmp, "town_48_night_side_demo.png")))
+
+    def test_platformer_example(self):
+        tmp = tempfile.mkdtemp()
+        res = vf.render(os.path.join(SKILL, "examples", "scenery_platformer.json"), tmp)
+        self.assertEqual(res["lint"], [])
+        items = read_json(tmp, "meadow_32_items_atlas.json")
+        self.assertEqual(items["meta"]["kind"], "item_atlas")
+        sword = next(sp for sp in items["sprites"] if sp["name"] == "meadow_32_item_sword_gold")
+        self.assertEqual((sword["shape"], sword["material"], sword["w"]), ("sword", "gold", 32))
+        pk = read_json(tmp, "meadow_16_pickups_sheet.json")
+        self.assertEqual([(t["name"], t["to"] - t["from"] + 1) for t in pk["meta"]["frameTags"]], [("coin", 8), ("gem", 8)])
+        vine = read_json(tmp, "meadow_16_prop_vine_sheet.json")
+        self.assertEqual(vine["meta"]["frameTags"][0]["name"], "swing")
+        self.assertEqual(vine["meta"]["unity"]["pivot"], [0.5, 1.0])  # hangs from the ceiling
+        bg = read_json(tmp, "meadow_16_side_spring_curves_violet_tileset.json")
+        self.assertEqual(bg["meta"]["scenery"]["layer"], "background")
+        with open(os.path.join(tmp, "svg", "meadow_prop_palm.svg"), encoding="utf-8") as f:
+            self.assertIn("<animate", f.read())
+
+    def test_every_prop_facade_and_item(self):
+        pal = vf.build_palette("forge")
+        col = lambda c: vf.color(pal, c)  # noqa: E731
+        ol = col("ink")
+        B = vfscene.Build()
+        for kind, (w, h, _) in vfscene.SIDE_PROPS.items():
+            for night in (False, True):
+                with self.subTest(prop=kind, night=night):
+                    nodes = vfscene.prop_nodes(kind, col, ol, {}, 0.0, night)
+                    self.assertIsNotNone(vc.rasterize(nodes, w * 16, h * 16, w * 32, h * 32).getbbox())
+                    frames, fps = vfscene.prop_motion_frames(kind, col, ol, {}, night)
+                    if frames:
+                        a, b = (vc.rasterize(f, w * 16, h * 16, w * 32, h * 32).tobytes() for f in frames[:2])
+                        moving = len({vc.rasterize(f, w * 16, h * 16, w * 16, h * 16).tobytes() for f in frames})
+                        self.assertGreater(moving, 1, "an animated prop has to move")
+                        B.pieces.append(vfscene.Piece(f"prop_{kind}", frames, w * 16, h * 16, "props",
+                                                      {"kind": kind, "place": "ground"}, fps))
+        for kind in ("pine", "palm", "vine", "torch", "lamp", "traffic_light"):
+            self.assertIn(kind, vfscene.PROP_MOTIONS)
+        self.assertEqual(vfscene.lint_scenery(B, vfscene.Rasters()), [])
+        for m in vfscene.FACADES:
+            for piece in vfscene.FACADE_PIECES:
+                with self.subTest(facade=m, piece=piece):
+                    im = vc.rasterize(vfscene.facade_nodes(m, piece, col, ol), 16, 16, 32, 32)
+                    self.assertIsNotNone(im.getbbox())
+        for shape in vfscene.ITEM_SHAPES:
+            for mat in vfscene.ITEM_MATERIALS:
+                with self.subTest(item=shape, material=mat):
+                    im = vc.rasterize(vfscene.item_nodes(shape, mat, col, ol), 16, 16, 32, 32)
+                    bb = im.getbbox()
+                    self.assertIsNotNone(bb)
+                    self.assertGreater((bb[2] - bb[0]) * (bb[3] - bb[1]), 200)
+
+    def test_every_theme_tiles_cleanly(self):
+        sides = list(vfscene.SIDE_THEMES)
+        tops = list(vfscene.TOP_THEMES)
+        d = {"name": "all", "palette": "forge",
+             "scenery": {"export_scales": [1], "outline": "ink", "side": {"themes": sides, "curves": True},
+                         "topdown": {"themes": tops, "curves": True}}}
+        B = vfscene.build_scenery(d, vf.HELPERS)
+        self.assertEqual(len(B.tilesets), 2 * (len(sides) + len(tops)))
+        self.assertEqual(vfscene.lint_scenery(B, vfscene.Rasters()), [])
+        R = vfscene.Rasters()
+        full = max(vfenv.BLOB_MASKS)
+        for ts in B.tilesets:
+            with self.subTest(set=ts.name):
+                im = R.tile(ts, full, 2)
+                self.assertEqual(min(a for *_, a in im.getdata()), 255)  # a full tile covers the whole square
+                self.assertNotEqual(im.tobytes(), R.tile(ts, 0, 2).tobytes())
+
+    def test_night_keeps_lights(self):
+        pal = vf.build_palette("forge")
+        col = lambda c: vf.color(pal, c)  # noqa: E731
+        ol = col("ink")
+        day = vc.rasterize(vfscene.facade_nodes("brick", "window_lit", col, ol), 16, 16, 32, 32)
+        night = vc.rasterize(vfscene.night_nodes(vfscene.facade_nodes("brick", "window_lit", col, ol, True)),
+                             16, 16, 32, 32)
+        self.assertEqual(day.getpixel((12, 12)), night.getpixel((12, 12)))   # the lit room stays bright
+        self.assertLess(sum(night.getpixel((1, 30))[:3]), sum(day.getpixel((1, 30))[:3]))  # the wall gets darker
+
+    def test_bad_scenery(self):
+        bad = [
+            {"side": {"themes": ["moon"]}},
+            {"side": {"themes": [{"x": {"cap": ["g1"]}}]}},
+            {"side": {"themes": [{"spring": {"pattern": "lava"}}]}},
+            {"topdown": {"themes": [{"hill": {"base": "dirt", "edge": "fence"}}]}},
+            {"sky": {"ramp": ["b1"]}},
+            {"skyline": {"layers": 9}},
+            {"props": ["spaceship"]},
+            {"props": ["bush", "bush"]},
+            {"items": {"sword": ["paper"]}},
+            {"items": {"laser": ["gold"]}},
+            {"pickups": ["heart"]},
+            {"facades": ["cardboard"]},
+            {"export_scales": [0], "props": ["bush"]},
+            {"tile": 32, "props": ["bush"]},
+            {"props": ["bush"], "outline": "nope"},
+            {"sky": {"ramp": ["b1", "b2"]}, "colour": 1},
+            {},
+        ]
+        for i, sc in enumerate(bad):
+            with self.subTest(case=i), self.assertRaises(vf.SpecError):
+                vfscene.validate_scenery({"name": "x", "palette": "forge", "scenery": sc}, vf.HELPERS)
 
 
 class Kit(unittest.TestCase):

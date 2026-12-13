@@ -148,6 +148,15 @@ Every effect spec gets a `"vfx"` block: `{"blend": "additive" | "normal", "layer
 - **Furniture stands on its tile.** Props are drawn in 3/4 view inside whole-tile boxes (a double bed is 2 x 2, a single bed, chair or bookshelf 1 x 2) with a soft outline, one light from the top-left and the pivot at the bottom centre. Lint warns when art leaves its box.
 - **Alive where possible.** The clock ticks, plants sway, lamps and the TV glow, the stove burns when `"on": true`, the sink drips, the bath ripples and the window's clouds and curtains drift. Each animated prop gets `frames` sprites, an animated SVG and an entry in `meta.animations`, which the Unity importer turns into a looping clip. Use `"animate": false` to keep one still.
 
+## Scenery rules (level packs: terrain, platforms, sky, city, props, items)
+
+- **A pack of pieces, not a picture.** A `scenery` spec builds everything a level needs as separate sprites: terrain autotiles, platform pieces (left, middle, right, single), pillars and bridges, sky, skyline layers, building facades, props and item icons. The side and top-down demos only show how the pieces fit; the engine assembles the level.
+- **Terrain is a 47-case autotile per theme.** Side-view themes (`spring`, `summer`, `autumn`, `winter`, `lava`, `ice`, `desert`, `dungeon`, `industrial`) get a cap with its own edge (grass blades, leaves, snow, sand, molten crust, metal plate) over a seamless body; `curves: true` adds a rounded version. Top-down themes (`dirt`, `sand`, `water`, `plateau`, `stone`) are patches laid over a grass ground. Every set also gets Unity Rule Tile rules. Lint checks that the full tile repeats with no seam.
+- **Depth by layer.** `background` versions of the side themes are darker and hazier for a back layer; `far` makes a soft distant tile; the sky is a gradient (with a night ramp), the skyline has up to 5 layers fading toward the sky, and the foreground is a dark silhouette strip. Each layer wraps sideways.
+- **Alive where possible.** Trees, bushes, flowers and grass sway, vines and chains swing, torches flicker, street lamps buzz at night, the traffic light cycles green, amber, red, skyline windows switch on and off at night, and coins and gems spin. Each moving piece gets frames in the atlas, an animated SVG and an entry in `meta.animations`.
+- **Night is a second pack.** With `night`, every piece is drawn again darker and cooler, except lights (lit windows, flames, lamp glow), which keep their colour.
+- **Props stand in whole tiles** with the pivot at the bottom centre (hanging props at the top centre). Lint warns when art leaves its box.
+
 ## Tracing a picture (`vectorize` and `image`)
 
 - `vectorforge.py vectorize picture.png art/thing.json --colors 8 --size 64` traces a reference into a spec of editable `path` shapes (one per colour, largest first, holes kept), ready to split into parts and animate.
