@@ -178,6 +178,15 @@ For a complete game UI on one material and colour system, write a spec with a `"
 - **Alive where it helps**: toggles slide with an ease-out (`turn_on`, `turn_off`), spinners loop, and glowing frames pulse. Each has a sheet, an animated SVG and a GIF.
 - **9-slice**: buttons, bar frames and fills, frames and panels carry borders in the atlas JSON, scaled to the PNG size. Check the stretched tests in the preview.
 
+## Magic VFX (spell packs coloured by element)
+
+For spells, write a spec with a `"magic"` block; see `examples/magic_spells.json` and *Magic (`magic`)* in `references/spec-format.md`.
+
+- **One effect, many elements**: each effect is drawn once as glowing marks, then coloured with each element's ramp, from a dark tint to a white-hot core. Every element row has the same timing and silhouette. Nine elements by default (fire, arcane, ice, nature, earth, wind, spirit, blood, void), plus holy, lightning, poison or your own ramp.
+- **Styles**: one-shots (`pinwheel`, `burst`, `beam`) build up, peak and fade in one clip; phased styles (`vortex`, `portal`, `projectile`) have an `initial` clip, a seamless `loop` and an `end` or `impact`. Keep the loop as long as the spell lives.
+- **Vector bands**: each mark is cut into nested shapes, one per ramp step, so the glow keeps clean cel-shaded bands at any `scale` (default 2) and in the SVGs.
+- **Engine**: the sheets are meant for an additive material on a front layer (`meta.vfx`); check them in the preview and GIFs on a dark background, never on white.
+
 ## Tracing a picture (`vectorize` and `image`)
 
 - `vectorforge.py vectorize picture.png art/thing.json --colors 8 --size 64` traces a reference into a spec of editable `path` shapes (one per colour, largest first, holes kept), ready to split into parts and animate.

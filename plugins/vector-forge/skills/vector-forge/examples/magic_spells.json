@@ -1,0 +1,14 @@
+{
+  "name": "spells",
+  "magic": {
+    "elements": ["fire", "arcane", "ice", "nature", "earth", "wind", "spirit", "blood", "void"],
+    "effects": [
+      {"id": "nova", "style": "pinwheel"},
+      {"id": "flare", "style": "burst"},
+      {"id": "vortex", "style": "vortex"},
+      {"id": "portal", "style": "portal"},
+      {"id": "bolt", "style": "projectile", "elements": ["holy", "fire", "ice", "arcane", "poison"]},
+      {"id": "pillar", "style": "beam", "elements": ["holy", "ice", "arcane", "blood"]}
+    ]
+  }
+}
