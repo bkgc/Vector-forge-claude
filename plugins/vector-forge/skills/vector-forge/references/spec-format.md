@@ -1,0 +1,171 @@
+# VectorForge spec format
+
+A spec is one JSON file. Coordinates are **design units** (fractions allowed), origin top-left, y down. The PNGs are rasterised from the vectors at `scale` pixels per unit; the SVGs keep the design units in their `viewBox`.
+
+```json
+{
+  "name": "slime",
+  "size": [32, 24],
+  "margin": [3, 6, 3, 1],
+  "scale": 8,
+  "export_scales": [16],
+  "palette": {"$base": "sweetie16", "$ramps": {"jelly": {"base": "#38b764", "steps": 5}}},
+  "outline": {"color": "0", "width": 0.8},
+  "parts": [ ... ],
+  "animations": { ... },
+  "recolors": {"fire": {"jelly0": "1", "jelly2": "2"}},
+  "effects": {"flash": true},
+  "layers": {},
+  "unity": {"ppu": 32, "pivot": [0.5, 0.05]},
+  "character": {"genre": "platformer", "role": "enemy"}
+}
+```
+
+## Top level
+
+| Key | Meaning |
+|---|---|
+| `name` | file prefix for every output (letters, digits, `_`, `-`) |
+| `size` | `[w, h]` of the art in design units |
+| `margin` | safety room around the art: a number or `[left, top, right, bottom]`. The cell is `size + margin` |
+| `scale` | pixels per unit for the PNGs. Default: the cell's longest side becomes about 256 px. A cell is at most 2048 px |
+| `export_scales` | more PNG sizes, each written to `x<N>/` with `N` pixels per unit |
+| `palette` | colours, see *Palette* |
+| `outline` | `{"color": "0", "width": 0.8, "mode": "part" \| "sprite"}` or a colour string. Omit for no outline |
+| `parts` | the drawing, see *Parts* |
+| `animations` | see *Animations*. Without it the sprite has one `idle` frame |
+| `recolors` | `{"variant": {"from key": "to colour", ...}}`: extra sheets drawn with swapped palette keys |
+| `effects` | `{"flash": true \| colour, "silhouette": true \| colour, "outline_only": true \| colour}` |
+| `layers` | `{"layer": ["part", ...]}`: those parts leave the base sheet and get their own synced sheet. A layer named `shadow` is exported the same way |
+| `unity` | `{"ppu": N, "pivot": [x, y]}`. `ppu` is in design units (multiplied by `scale` for the texture); `pivot` is normalised, `[0.5, 0]` = bottom centre |
+| `nine_slice` | `[left, top, right, bottom]` borders in design units |
+| `drop_shadow` | `{"color": "0@0.5", "offset": [0, 1]}`: a copy of the art drawn behind it |
+| `ui` | marks a UI element: `{"role": "button" \| "panel" \| "bar" \| "fill" \| "icon" \| "cursor" \| "banner", "reference_resolution": [w, h]}` |
+| `vfx` | marks an effect: `{"blend": "additive" \| "normal", "layer": "front" \| "back", "energy": bool, "impact": bool}` |
+| `character` | `{"genre": "platformer" \| "topdown" \| "isometric" \| "brawler" \| "mobile", "role": "player" \| "enemy" \| "npc", "equipment": bool}` |
+
+## Palette
+
+```json
+"palette": {
+  "$base": "sweetie16",
+  "$ramps": {"skin": {"base": "#e0a070", "steps": 5, "hue_shift": 0.12, "value_range": 0.38}},
+  "steel": "#8d93a8",
+  "glass": "#73eff7aa"
+}
+```
+
+- `$base`: `sweetie16` or `pico8` (keys `0`–`f`), or `forge` (named ramps: `g*` grass, `l*` leaves, `s*` stone, `w*` wood, `r*` roof, `a*` water, `k*` skin, `m*` metal, `o*` gold, `c*` red, `b*` blue, `p*` purple, `d*` dirt, `n*` bone, `e*` goblin, `ink`, `shadow`, `wh`). `vectorforge.py palettes` lists them.
+- `$ramps`: hue-shifted ramps; `skin` with 5 steps gives `skin0` (darkest, coolest) … `skin4` (lightest, warmest). The base may be a palette key. `vectorforge.py ramp "#hex"` prints one.
+- Any other key adds a colour (`#rgb`, `#rrggbb`, `#rrggbbaa`, or `transparent`).
+
+**Colours** anywhere in a spec: a palette key, `#hex`, `[r, g, b(, a)]`, `transparent`, or `key@0.4` (the colour with its alpha multiplied by 0.4).
+
+**Paints** (`fill`, `stroke`) may also be gradients:
+
+```json
+{"linear": [x1, y1, x2, y2], "stops": [[0, "c"], [0.5, "4"], [1, "3"]]}
+{"radial": [cx, cy, r], "stops": [[0, "c"], [1, "9@0"]]}          // [cx, cy, rx, ry] for an ellipse
+{"ramp": ["jelly4", "jelly2", "jelly0"], "dir": "t"}               // spread across the shape's box
+```
+
+Gradient coordinates are in the shape's own coordinates (before the part moves).
+
+## Parts
+
+Parts are drawn in list order (first = behind).
+
+| Key | Meaning |
+|---|---|
+| `id` | unique name, used by tracks, layers and lint (`head`, `shadow`, `sword`...) |
+| `parent` | another part; this part follows its parent's movement, rotation, scale, opacity and erosion |
+| `pivot` | `[x, y]` joint the part rotates and scales around (default: the canvas centre) |
+| `shapes` | list of shapes |
+| `variants` | list of `{"shapes": [...]}`; the `variant` track picks one (facings, blinks, frames of a flame) |
+| `outline` | `false` to skip the spec outline for this part |
+| `opacity` | constant opacity multiplier |
+| `mirror`, `mirror_axis` | also draw the shapes mirrored around x = `mirror_axis` (default the centre) |
+| `ramp` | ordered colour keys (`["c", "4", "3", "2", "1", "f"]`) used by the `cool` and `shade` tracks |
+| `particles` | a particle emitter, see *Particles* |
+| `erode_seed`, `erode_grain` | pattern and hole size of the `erode` track |
+| `image` | trace a picture into shapes: `{"path": "assets/ref.png", "box": [x0, y0, x1, y1], "colors": 8, "smooth": 0.5, "detail": 1.0, "pixel_art": false}` |
+
+## Shapes
+
+Every shape has a `type` and may have:
+
+- `fill`, `stroke` (paints), `width` (stroke width, default 1), `opacity`
+- `rule`: `nonzero` (default) or `evenodd` (overlapping sub-paths make holes)
+- `cap`, `join`: `round` (default), `butt`/`square`, `miter`/`bevel`
+- `outline: false`: this shape is not outlined
+- `shade`: `true` or `{"dir": "tl", "light": key, "dark": key, "amount": 0.28, "mid": 0.45}`: a lit-to-shadow gradient across the shape (only on flat fills)
+- `gloss`: a number (opacity) or `{"opacity": 0.45, "size": 0.42, "dir": "tl", "color": "c"}`: a soft highlight clipped inside the shape
+- `transform`: `{"rotate": deg, "scale": s | [sx, sy], "skew": deg, "translate": [x, y], "origin": [x, y]}`
+
+| type | fields |
+|---|---|
+| `rect` | `box: [x0, y0, x1, y1]` |
+| `roundrect` | `box`, `radius` (number or `[tl, tr, br, bl]`) |
+| `ellipse` | `box` |
+| `circle` | `center`, `r` |
+| `polygon` | `points: [[x, y], ...]`; `smooth: true` (+`tension`) for a closed curve through the points, or `radius` for rounded corners |
+| `line` | `points`, `width`, colour in `stroke` (or `fill`); `smooth: true` for a curve |
+| `path` | `d`: SVG path data (`M L H V C S Q T A Z`, absolute and relative) |
+| `star` | `center`, `r`, `inner`, `points` (5), `rot` (−90 = point up), `round` (0..1) |
+| `ring` | `center`, `r`, `inner` (radius of the hole) |
+| `arc` | `center`, `r`, `start`, `end` (degrees, 0 = right, clockwise), `width`, `round` (round ends) |
+| `sector` | `center`, `r`, `start`, `end`, `inner` (0 = pie slice, > 0 = ring segment) |
+| `capsule` | `points: [[x0, y0], [x1, y1]]`, `width`: a limb with round ends |
+| `blob` | `center`, `r`, `lobes` (6), `jitter` (0.14), `squash` (y scale), `spikes` (count or list of angles), `spike_len`, `seed`, `rot` |
+| `smear` | `center`, `r`, `inner`, `start`, `end`, `taper`: a tapered crescent along a swing arc |
+| `wave` | `box`, `amp`, `period`, `phase`: a filled band whose top edge is a sine wave (water, grass edges) |
+| `bevel` | `box`, `radius`, `size` (lip), `fill`, `light`, `dark`, `inset` (pressed), `stroke`, `width` |
+| `gradient` | `box`, `colors` (or `from` + `to`), `direction` (`vertical`/`horizontal`), `radius` |
+| `text` | `text`, `pos` or `center`, `size` (cap height), `fill`, `weight`, `align`, `spacing`, `italic`, `outline` (colour), `outline_width`, `shadow` (colour), `shadow_offset`. The font covers A–Z, a–z, digits, punctuation and Spanish accents (`ÁÉÍÓÚÜÑ ¡¿`) |
+
+**Animated shape fields.** Any shape field can change over an animation: `{"keys": [[0, a], [1, b]], "ease": "smooth"}` or `{"values": [one per frame]}`. Use it for a flame's `seed`, a wave's `phase`, a ring's `r`, a bar's `box`.
+
+## Particles
+
+```json
+"particles": {"count": 14, "origin": [24, 24], "angle": [0, 360], "speed": [1.2, 3], "drag": 0.12,
+              "gravity": 0.12, "life": [3, 6], "start": [0, 1], "colors": ["c", "4", "3"],
+              "size": [0.6, 1, 1.4], "shape": "dot" | "streak" | "star", "floor": 40, "spread": 0,
+              "wrap": false, "seed": 3}
+```
+
+Positions are in canvas units; `life` and `start` are in frames; colours run hot → cool with age; `wrap: true` makes a seamless loop.
+
+## Animations
+
+```json
+"animations": {
+  "idle":   {"frames": 4, "fps": 6, "tracks": {"body": {"sy": [1, 0.98, 0.96, 0.98]}}},
+  "walk":   {"frames": 8, "fps": 10, "tracks": {"leg": {"rot": {"keys": [[0, 20], [0.5, -20]], "ease": "smooth"}}}},
+  "attack": {"frames": 5, "durations": [60, 60, 160, 80, 120], "loop": false, "tracks": {...}},
+  "walk_left": {"from": "walk", "flip_x": true},
+  "shine":  {"frames": 8, "fps": 12, "sheen": {"color": "c", "width": 3, "opacity": 0.6}, "durations": {"7": 1500}}
+}
+```
+
+| Key | Meaning |
+|---|---|
+| `frames`, `fps` | frame count and speed |
+| `durations` | ms per frame (a list), or holds on top of `fps` (`{"2": 160}`) |
+| `loop` | default `true`; a looping animation wraps from the last frame to the first |
+| `tracks` | `{"part": {"property": value, ...}}` |
+| `from` | copy another animation, then apply `flip_x`, `reverse`, `pingpong` and any keys given here |
+| `sheen` | a diagonal light band sweeping across the art (`color`, `width`, `opacity`, `direction` `/` or `\`) |
+
+**Track properties**: `x`, `y` (offset in units), `rot` (degrees around the pivot), `sx`, `sy` (scale around the pivot), `skew` (degrees), `opacity`, `fade` (0..1, removes opacity), `visible` (0/1, stepped), `variant` (index, stepped), `cool` (0..1 along the part's `ramp`), `shade` (ramp steps, +1 darker), `erode` (0..1 holes eaten out of the part), and `delay` (frames this part lags, for follow-through).
+
+**Track values**: a constant; a list with one value per frame; keyframes `[[t, v], ...]` with `t` from 0 to 1; or `{"keys": [...], "ease": "linear" | "smooth" | "in" | "out" | "step", "delay": 1}` / `{"values": [...]}`. A `delay` inside one property delays only that property.
+
+## Recolours and effects
+
+- `recolors` re-renders the sprite with palette keys swapped, so gradients, `shade` and `gloss` built from those keys follow. `#hex` entries are swapped after drawing.
+- `effects.flash` (white by default) and `silhouette` (very dark by default) fill the sprite with one colour; `outline_only` draws only contours. Each writes `<name>_<effect>_sheet.*` cell for cell with the base sheet.
+
+## Output JSON (`<name>_sheet.json`)
+
+Aseprite-style: `frames` (array of `{filename, frame: {x, y, w, h}, duration}`), `meta.frameTags` (`{name, from, to, direction, loop}`), `meta.size`, `meta.cell` (cell size in pixels), `meta.app: "VectorForge"`, `meta.design` (cell in design units and the scale), `meta.svg` (folder of the per-frame SVGs), `meta.unity` (`ppu` already multiplied by `scale`, `pivot`), and for 9-slice `meta.unity_border_LBRT` and `meta.godot_patch_margins` in pixels.

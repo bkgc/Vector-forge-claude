@@ -1,0 +1,10 @@
+---
+description: Create and animate vector game art (SVG + PNG at any size) with VectorForge
+argument-hint: <what to draw: character, enemy, item, button, icon set, effect... view, animations or states, display size>
+---
+
+Use the vector-forge skill to create this game art: $ARGUMENTS
+
+The renderer is at `${CLAUDE_PLUGIN_ROOT}/skills/vector-forge/scripts/vectorforge.py`.
+If the request leaves out the view, size or animations, choose sensible defaults (for example a 32-unit side-view character with idle, or normal/hover/pressed/disabled for a button) and say which you chose.
+Render, review the preview image, refine it, then report the output files and the import steps for the user's engine.

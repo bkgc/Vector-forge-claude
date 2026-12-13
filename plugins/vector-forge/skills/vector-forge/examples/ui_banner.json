@@ -1,0 +1,23 @@
+{
+  "name": "ui_banner",
+  "size": [96, 24],
+  "margin": [2, 2, 2, 2],
+  "scale": 5,
+  "palette": {"$base": "sweetie16"},
+  "outline": {"color": "0", "width": 0.7},
+  "ui": {"role": "banner"},
+  "parts": [
+    {"id": "bg", "pivot": [48, 12], "shapes": [
+      {"type": "polygon", "points": [[2, 6], [12, 6], [12, 20], [2, 20], [6, 13]], "fill": "1"},
+      {"type": "polygon", "points": [[94, 6], [84, 6], [84, 20], [94, 20], [90, 13]], "fill": "1"},
+      {"type": "roundrect", "box": [9, 3, 87, 18.5], "radius": 2, "fill": "2", "shade": {"dir": "t", "light": "3", "dark": "1"}},
+      {"type": "line", "points": [[11, 5.4], [85, 5.4]], "width": 0.5, "stroke": "4@0.7", "outline": false},
+      {"type": "line", "points": [[11, 16.2], [85, 16.2]], "width": 0.5, "stroke": "4@0.7", "outline": false}]},
+    {"id": "label", "pivot": [48, 11], "outline": false, "shapes": [
+      {"type": "text", "text": "¡VICTORIA!", "center": [48, 10.8], "size": 7, "fill": "4", "shadow": "1", "shadow_offset": [0, 0.8], "outline": "0", "outline_width": 0.6}]}
+  ],
+  "animations": {
+    "static": {"frames": 1},
+    "pulse": {"frames": 6, "fps": 10, "tracks": {"label": {"sx": {"keys": [[0, 1], [0.5, 1.08], [1, 1]], "ease": "smooth"}, "sy": {"keys": [[0, 1], [0.5, 1.08], [1, 1]], "ease": "smooth"}}}}
+  }
+}

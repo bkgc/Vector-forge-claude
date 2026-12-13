@@ -1,0 +1,20 @@
+{
+  "name": "ui_bar_fill",
+  "size": [54, 5],
+  "scale": 6,
+  "palette": {"$base": "sweetie16"},
+  "ui": {"role": "fill"},
+  "nine_slice": [2.5, 0, 2.5, 0],
+  "parts": [
+    {"id": "fill", "variants": [
+      {"shapes": [{"type": "roundrect", "box": [0, 0, 54, 5], "radius": 2.5, "fill": {"linear": [0, 0, 0, 5], "stops": [[0, "5"], [0.5, "6"], [1, "7"]]}, "gloss": {"opacity": 0.35, "dir": "t", "size": 0.3}}]},
+      {"shapes": [{"type": "roundrect", "box": [0, 0, 54, 5], "radius": 2.5, "fill": {"linear": [0, 0, 0, 5], "stops": [[0, "b"], [0.5, "a"], [1, "9"]]}, "gloss": {"opacity": 0.35, "dir": "t", "size": 0.3}}]},
+      {"shapes": [{"type": "roundrect", "box": [0, 0, 54, 5], "radius": 2.5, "fill": {"linear": [0, 0, 0, 5], "stops": [[0, "4"], [0.5, "3"], [1, "2"]]}, "gloss": {"opacity": 0.35, "dir": "t", "size": 0.3}}]},
+      {"shapes": [{"type": "roundrect", "box": [0, 0, 54, 5], "radius": 2.5, "fill": "c@0.85"}]}
+    ]}
+  ],
+  "animations": {
+    "hp": {"frames": 1}, "mp": {"frames": 1, "tracks": {"fill": {"variant": 1}}},
+    "xp": {"frames": 1, "tracks": {"fill": {"variant": 2}}}, "trail": {"frames": 1, "tracks": {"fill": {"variant": 3}}}
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "name": "imported_orb",
+  "size": [32, 32],
+  "margin": [1, 4, 1, 1],
+  "scale": 8,
+  "palette": {"$base": "sweetie16"},
+  "outline": {"color": "0", "width": 0.6},
+  "unity": {"ppu": 32, "pivot": [0.5, 0.05]},
+  "parts": [
+    {"id": "shadow", "outline": false, "shapes": [{"type": "ellipse", "box": [8, 28.6, 24, 31.4], "fill": "0@0.3"}]},
+    {"id": "orb", "pivot": [16, 16], "image": {"path": "assets/orb_ref.png", "box": [4, 4, 28, 28], "colors": 8}, "shapes": []}
+  ],
+  "animations": {
+    "float": {"frames": 8, "fps": 10,
+      "tracks": {"orb": {"y": {"keys": [[0, 0], [0.5, -3], [1, 0]], "ease": "smooth"}},
+                 "shadow": {"sx": {"keys": [[0, 1], [0.5, 0.8], [1, 1]], "ease": "smooth"}}}}
+  }
+}

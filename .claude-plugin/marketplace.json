@@ -1,0 +1,17 @@
+{
+  "name": "vector-forge-marketplace",
+  "owner": {
+    "name": "bkgc"
+  },
+  "metadata": {
+    "description": "Marketplace for the VectorForge plugin: vector game art (SVG + PNG at any size) for Claude Code"
+  },
+  "plugins": [
+    {
+      "name": "vector-forge",
+      "source": "./plugins/vector-forge",
+      "description": "Vector sprites, animations, game UI and VFX as SVG plus PNG at any resolution, with a Unity importer.",
+      "version": "0.1.0"
+    }
+  ]
+}

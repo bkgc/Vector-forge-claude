@@ -1,0 +1,26 @@
+{
+  "name": "potion",
+  "size": [24, 24],
+  "margin": 1,
+  "palette": {"$base": "sweetie16", "glass": "#d8f4ff", "cork": "#a0663c"},
+  "outline": {"color": "0", "width": 0.6},
+  "unity": {"ppu": 24, "pivot": [0.5, 0.05]},
+  "parts": [
+    {"id": "bottle", "pivot": [12, 23],
+     "shapes": [
+       {"type": "path", "d": "M9.5 3.5 L14.5 3.5 L14.5 8.6 C18.8 10 20.6 13 20.6 16 C20.6 20.6 16.8 23 12 23 C7.2 23 3.4 20.6 3.4 16 C3.4 13 5.2 10 9.5 8.6 Z", "fill": "glass@0.45"},
+       {"type": "path", "d": "M4.6 15.4 C7 14.2 9.4 16.4 12 15.6 C14.6 14.8 17 14.2 19.4 15.4 C19.6 20 16.4 22 12 22 C7.6 22 4.4 20 4.6 15.4 Z", "fill": "2", "shade": {"dir": "l", "light": "3", "dark": "1"}, "outline": false},
+       {"type": "path", "d": "M6.4 13 C7.2 11.4 8.6 10.4 10 10", "stroke": "c@0.8", "width": 0.9, "outline": false},
+       {"type": "roundrect", "box": [8.8, 1.2, 15.2, 4.4], "radius": 1, "fill": "cork", "shade": true},
+       {"type": "roundrect", "box": [8.4, 4, 15.6, 5.2], "radius": 0.6, "fill": "c", "outline": false}
+     ]},
+    {"id": "bubble", "outline": false, "shapes": [{"type": "circle", "center": [10, 19], "r": 0.9, "fill": "3@0.9"}]},
+    {"id": "bubble2", "outline": false, "shapes": [{"type": "circle", "center": [14.5, 20], "r": 0.6, "fill": "3@0.9"}]}
+  ],
+  "animations": {
+    "idle": {"frames": 6, "fps": 8,
+      "tracks": {"bubble": {"y": {"keys": [[0, 0], [1, -5]]}, "opacity": {"keys": [[0, 1], [0.8, 1], [1, 0]]}},
+                 "bubble2": {"y": {"keys": [[0, 0], [1, -4]], "delay": 3}, "opacity": {"keys": [[0, 1], [0.8, 1], [1, 0]], "delay": 3}},
+                 "bottle": {"rot": {"keys": [[0, -2], [0.5, 2], [1, -2]], "ease": "smooth"}}}}
+  }
+}

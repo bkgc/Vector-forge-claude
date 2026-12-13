@@ -1,0 +1,26 @@
+{
+  "name": "vector-forge",
+  "version": "0.1.0",
+  "description": "Create and animate vector game art locally, with no API keys: character rigs with smooth curves, gradients and gloss, colour variants and hit-flash, game UI with 9-slice and states, VFX, and picture tracing. Writes self-playing SVGs, one SVG per frame and PNG spritesheets at any resolution, plus a Unity importer that slices sprites and builds AnimationClips.",
+  "keywords": [
+    "9-slice",
+    "animation",
+    "gamedev",
+    "godot",
+    "icons",
+    "spritesheet",
+    "sprites",
+    "svg",
+    "ui",
+    "unity",
+    "vector",
+    "vfx"
+  ],
+  "author": {
+    "name": "bkgc",
+    "url": "https://github.com/bkgc"
+  },
+  "homepage": "https://github.com/bkgc/Vector-forge-claude",
+  "repository": "https://github.com/bkgc/Vector-forge-claude",
+  "license": "MIT"
+}

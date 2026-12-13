@@ -1,0 +1,513 @@
+{
+ "name": "robot",
+ "size": [
+  48,
+  48
+ ],
+ "margin": [
+  4,
+  4,
+  4,
+  1
+ ],
+ "palette": {
+  "$base": "sweetie16",
+  "m0": "#2d2f3e",
+  "m1": "#555a6e",
+  "m2": "#8d93a8",
+  "m3": "#c8cde0"
+ },
+ "outline": {
+  "color": "0",
+  "width": 0.8
+ },
+ "character": {
+  "genre": "platformer",
+  "role": "enemy"
+ },
+ "unity": {
+  "ppu": 48,
+  "pivot": [
+   0.5,
+   0.04
+  ]
+ },
+ "parts": [
+  {
+   "id": "shadow",
+   "outline": false,
+   "shapes": [
+    {
+     "type": "ellipse",
+     "box": [
+      12,
+      44,
+      36,
+      48
+     ],
+     "fill": "0@0.3"
+    }
+   ]
+  },
+  {
+   "id": "hip",
+   "pivot": [
+    24,
+    30
+   ],
+   "shapes": [
+    {
+     "type": "roundrect",
+     "box": [
+      18,
+      27,
+      30,
+      32
+     ],
+     "radius": 1.5,
+     "fill": "m1",
+     "shade": true
+    }
+   ]
+  },
+  {
+   "id": "leg_back",
+   "parent": "hip",
+   "pivot": [
+    21,
+    31
+   ],
+   "shapes": [
+    {
+     "type": "capsule",
+     "points": [
+      [
+       21,
+       31
+      ],
+      [
+       21,
+       41
+      ]
+     ],
+     "width": 4,
+     "fill": "m1"
+    },
+    {
+     "type": "roundrect",
+     "box": [
+      17,
+      40,
+      25,
+      45.5
+     ],
+     "radius": [
+      3,
+      3,
+      1,
+      1
+     ],
+     "fill": "m0"
+    }
+   ]
+  },
+  {
+   "id": "arm_back",
+   "parent": "torso",
+   "pivot": [
+    15,
+    17
+   ],
+   "shapes": [
+    {
+     "type": "capsule",
+     "points": [
+      [
+       15,
+       17
+      ],
+      [
+       14,
+       28
+      ]
+     ],
+     "width": 4,
+     "fill": "m1"
+    },
+    {
+     "type": "circle",
+     "center": [
+      14,
+      30
+     ],
+     "r": 3,
+     "fill": "m0"
+    }
+   ]
+  },
+  {
+   "id": "torso",
+   "parent": "hip",
+   "pivot": [
+    24,
+    30
+   ],
+   "shapes": [
+    {
+     "type": "roundrect",
+     "box": [
+      14,
+      13,
+      34,
+      30
+     ],
+     "radius": 4,
+     "fill": "m2",
+     "shade": {
+      "light": "m3",
+      "dark": "m1"
+     }
+    },
+    {
+     "type": "roundrect",
+     "box": [
+      19,
+      17,
+      29,
+      25
+     ],
+     "radius": 2,
+     "fill": "m0",
+     "outline": false
+    },
+    {
+     "type": "circle",
+     "center": [
+      24,
+      21
+     ],
+     "r": 2.6,
+     "fill": {
+      "radial": [
+       24,
+       21,
+       2.6
+      ],
+      "stops": [
+       [
+        0,
+        "c"
+       ],
+       [
+        0.4,
+        "b"
+       ],
+       [
+        1,
+        "9"
+       ]
+      ]
+     },
+     "outline": false
+    }
+   ]
+  },
+  {
+   "id": "head",
+   "parent": "torso",
+   "pivot": [
+    24,
+    13
+   ],
+   "shapes": [
+    {
+     "type": "line",
+     "points": [
+      [
+       24,
+       6
+      ],
+      [
+       24,
+       2
+      ]
+     ],
+     "width": 0.8,
+     "stroke": "m1"
+    },
+    {
+     "type": "circle",
+     "center": [
+      24,
+      2
+     ],
+     "r": 1.4,
+     "fill": "2"
+    },
+    {
+     "type": "roundrect",
+     "box": [
+      16,
+      5,
+      32,
+      14
+     ],
+     "radius": 3.5,
+     "fill": "m2",
+     "shade": {
+      "light": "m3",
+      "dark": "m1"
+     },
+     "gloss": 0.3
+    },
+    {
+     "type": "roundrect",
+     "box": [
+      18,
+      7.5,
+      30,
+      11.5
+     ],
+     "radius": 2,
+     "fill": "0",
+     "outline": false
+    },
+    {
+     "type": "roundrect",
+     "box": [
+      20,
+      8.4,
+      28,
+      10.6
+     ],
+     "radius": 1.1,
+     "fill": "b",
+     "outline": false
+    }
+   ]
+  },
+  {
+   "id": "leg_front",
+   "parent": "hip",
+   "pivot": [
+    27,
+    31
+   ],
+   "shapes": [
+    {
+     "type": "capsule",
+     "points": [
+      [
+       27,
+       31
+      ],
+      [
+       27,
+       41
+      ]
+     ],
+     "width": 4,
+     "fill": "m2"
+    },
+    {
+     "type": "roundrect",
+     "box": [
+      23,
+      40,
+      31,
+      45.5
+     ],
+     "radius": [
+      3,
+      3,
+      1,
+      1
+     ],
+     "fill": "m1"
+    }
+   ]
+  },
+  {
+   "id": "arm_front",
+   "parent": "torso",
+   "pivot": [
+    33,
+    17
+   ],
+   "shapes": [
+    {
+     "type": "capsule",
+     "points": [
+      [
+       33,
+       17
+      ],
+      [
+       34,
+       28
+      ]
+     ],
+     "width": 4,
+     "fill": "m2",
+     "shade": {
+      "dir": "l",
+      "light": "m3",
+      "dark": "m1"
+     }
+    },
+    {
+     "type": "circle",
+     "center": [
+      34,
+      30
+     ],
+     "r": 3,
+     "fill": "m1"
+    }
+   ]
+  }
+ ],
+ "animations": {
+  "idle": {
+   "frames": 4,
+   "fps": 6,
+   "tracks": {
+    "torso": {
+     "y": [
+      0,
+      0.4,
+      0.8,
+      0.4
+     ]
+    },
+    "head": {
+     "y": [
+      0,
+      0.3,
+      0.6,
+      0.3
+     ],
+     "delay": 1
+    }
+   }
+  },
+  "walk": {
+   "frames": 8,
+   "fps": 10,
+   "tracks": {
+    "hip": {
+     "y": [
+      0,
+      -0.4,
+      -0.6,
+      -0.2,
+      0,
+      -0.4,
+      -0.6,
+      -0.2
+     ]
+    },
+    "leg_front": {
+     "rot": {
+      "keys": [
+       [
+        0,
+        16
+       ],
+       [
+        0.5,
+        -16
+       ]
+      ],
+      "ease": "smooth"
+     }
+    },
+    "leg_back": {
+     "rot": {
+      "keys": [
+       [
+        0,
+        -16
+       ],
+       [
+        0.5,
+        16
+       ]
+      ],
+      "ease": "smooth"
+     }
+    },
+    "arm_front": {
+     "rot": {
+      "keys": [
+       [
+        0,
+        -16
+       ],
+       [
+        0.5,
+        16
+       ]
+      ],
+      "ease": "smooth"
+     }
+    },
+    "arm_back": {
+     "rot": {
+      "keys": [
+       [
+        0,
+        16
+       ],
+       [
+        0.5,
+        -16
+       ]
+      ],
+      "ease": "smooth"
+     }
+    },
+    "head": {
+     "rot": {
+      "keys": [
+       [
+        0,
+        -2
+       ],
+       [
+        0.5,
+        2
+       ]
+      ],
+      "ease": "smooth",
+      "delay": 1
+     }
+    }
+   }
+  },
+  "hurt": {
+   "frames": 3,
+   "fps": 10,
+   "loop": false,
+   "tracks": {
+    "hip": {
+     "x": [
+      -2,
+      -1,
+      0
+     ]
+    },
+    "head": {
+     "rot": [
+      -10,
+      -5,
+      0
+     ]
+    }
+   }
+  }
+ },
+ "effects": {
+  "flash": true
+ }
+}
