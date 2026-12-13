@@ -24,6 +24,7 @@ import vfcore as vc  # noqa: E402
 import vftrace  # noqa: E402
 import vfenv  # noqa: E402
 import vfkit  # noqa: E402
+import vfinterior  # noqa: E402
 from PIL import Image  # noqa: E402
 
 EXAMPLES = sorted(glob.glob(os.path.join(SKILL, "examples", "*.json")))
@@ -286,6 +287,132 @@ class Environments(unittest.TestCase):
         for kind in vf.GENERATOR_SHAPES:
             with self.subTest(kind=kind):
                 self.assertIn(f'"type": "{kind}"', text)
+
+
+class Interiors(unittest.TestCase):
+    """Rooms by pieces: floors, walls, room border autotile and furniture, with animated props (vfinterior)."""
+
+    def test_home_example(self):
+        tmp = tempfile.mkdtemp()
+        res = vf.render(os.path.join(SKILL, "examples", "interior_home.json"), tmp)
+        self.assertEqual(res["lint"], [])
+        self.assertEqual(res["sizes"], [16, 32, 64])
+        for want in ("prop_clock", "prop_plant", "prop_window", "prop_floor_lamp", "prop_stove"):
+            self.assertIn(want, res["animations"])
+        doc = read_json(tmp, "home_32_atlas.json")
+        names = {sp["name"] for sp in doc["sprites"]}
+        self.assertIn("home_32_prop_bed", names)
+        self.assertIn("home_32_prop_clock_f1", names)
+        bed = next(sp for sp in doc["sprites"] if sp["name"] == "home_32_prop_bed")
+        self.assertEqual(bed["pivot"], [0.5, 0.0])
+        self.assertEqual((bed["w"], bed["h"]), (64, 64))            # a double bed is 2 x 2 tiles
+        kinds = {rt["kind"] for rt in doc["meta"]["rule_tiles"]}
+        self.assertEqual(kinds, {"floor", "wall"})
+        clock = next(a for a in doc["meta"]["animations"] if a["name"] == "prop_clock")
+        self.assertEqual(len(clock["sprites"]), 8)
+        self.assertTrue(all(n in names for n in clock["sprites"]))
+        with Image.open(os.path.join(tmp, "home_32_atlas.png")) as im:
+            self.assertEqual(im.size, (doc["meta"]["size"]["w"], doc["meta"]["size"]["h"]))
+            for sp in doc["sprites"]:
+                self.assertLessEqual(sp["x"] + sp["w"], im.width)
+                self.assertLessEqual(sp["y"] + sp["h"], im.height)
+        border = read_json(tmp, "home_32_border_tileset.json")
+        self.assertEqual(len(border["tiles"]), 47)
+        self.assertEqual(len(border["meta"]["lookup"]), 256)
+        for t in border["tiles"][:3]:
+            self.assertTrue(os.path.exists(os.path.join(tmp, t["svg"])))
+        with open(os.path.join(tmp, "svg", "home_prop_clock.svg"), encoding="utf-8") as f:
+            self.assertIn("<animate", f.read())                     # the clock ticks in its own SVG
+        with open(os.path.join(tmp, "home_demo.svg"), encoding="utf-8") as f:
+            demo = f.read()
+        self.assertIn("<use ", demo)                                # each tile is drawn once and reused
+        self.assertIn("<animate", demo)
+        self.assertLess(len(demo), 2_000_000)
+        self.assertTrue(os.path.exists(res["gif"]))
+
+    def test_every_floor_wall_and_prop(self):
+        pal = vf.build_palette("forge")
+        col = lambda c: vf.color(pal, c)  # noqa: E731
+        ramp = [col(c) for c in ("d0", "d1", "d2", "d3")]
+        for kind in vfinterior.FLOORS:
+            with self.subTest(floor=kind):
+                im = vc.rasterize(vfinterior.floor_nodes(kind, ramp), 16, 16, 32, 32)
+                self.assertEqual(im.getbbox(), (0, 0, 32, 32))      # covers the whole tile
+                self.assertEqual(min(a for *_, a in im.getdata()), 255)
+        for kind in vfinterior.WALLS:
+            with self.subTest(wall=kind):
+                im = vc.rasterize(vfinterior.wall_nodes(kind, ramp, 3), 16, 48, 16, 48)
+                self.assertEqual(im.getbbox(), (0, 0, 16, 48))
+        ol = col("m0")
+        pieces = []
+        for kind in vfinterior.PROPS:
+            w, h = vfinterior.prop_size(kind, {})
+            for t in (0.0, 0.5):
+                nodes = vfinterior.prop_nodes(kind, {"on": True}, col, ol, t)
+                pieces.append(vfinterior.Piece(f"prop_{kind}", [nodes], w * 16, h * 16, "props", kind))
+                with self.subTest(prop=kind, t=t):
+                    im = vc.rasterize(nodes, w * 16, h * 16, w * 32, h * 32)
+                    self.assertIsNotNone(im.getbbox())
+        self.assertEqual(vfinterior.lint_interior(pieces), [])
+
+    def test_floors_are_seamless(self):
+        pal = vf.build_palette("forge")
+        ramp = [vf.color(pal, c) for c in ("s0", "s1", "s2", "s3")]
+
+        def col_diff(im, a, b, horizontal=True):
+            px = im.load()
+            n = im.width if not horizontal else im.height
+            tot = 0
+            for i in range(n):
+                p, q = (px[a, i], px[b, i]) if horizontal else (px[i, a], px[i, b])
+                tot += sum(abs(p[c] - q[c]) for c in range(3))
+            return tot / n
+
+        for kind in vfinterior.FLOORS:
+            with self.subTest(floor=kind):
+                im = vc.rasterize(vfinterior.floor_nodes(kind, ramp, 3), 16, 16, 64, 64)
+                inner = max(col_diff(im, x, x + 1) for x in range(63))
+                inner_y = max(col_diff(im, y, y + 1, False) for y in range(63))
+                # the wrap-around seam is no harsher than the strongest edge inside the tile
+                self.assertLessEqual(col_diff(im, 63, 0), inner + 1)
+                self.assertLessEqual(col_diff(im, 63, 0, False), inner_y + 1)
+
+    def test_animation_moves_and_still_props_stay(self):
+        pal = vf.build_palette("forge")
+        col = lambda c: vf.color(pal, c)  # noqa: E731
+        ol = col("m0")
+        a = vc.rasterize(vfinterior.prop_nodes("clock", {}, col, ol, 0.0), 16, 16, 64, 64)
+        b = vc.rasterize(vfinterior.prop_nodes("clock", {}, col, ol, 0.25), 16, 16, 64, 64)
+        self.assertNotEqual(a.tobytes(), b.tobytes())
+        a = vc.rasterize(vfinterior.prop_nodes("plant", {"animate": False}, col, ol, 0.0), 16, 32, 32, 64)
+        b = vc.rasterize(vfinterior.prop_nodes("plant", {"animate": False}, col, ol, 0.25), 16, 32, 32, 64)
+        self.assertEqual(a.tobytes(), b.tobytes())
+        self.assertFalse(vfinterior.prop_animated("stove", {}))      # a stove burns only when it is on
+        self.assertTrue(vfinterior.prop_animated("stove", {"on": True}))
+
+    def test_wall_rule_tile(self):
+        rt = vfinterior.wall_rule_tile("w", ["r0", "r1", "r2"], "fill")
+        self.assertEqual(rt["default"], "fill")
+        self.assertEqual(rt["rules"][0]["neighbors"], [0, 1, 2])    # top row: nothing of this wall above
+        self.assertEqual(rt["rules"][1]["neighbors"], [0, -1, 2])   # baseboard: nothing below
+        self.assertEqual(rt["rules"][2]["neighbors"], [0, 1, 1, 0, 2, 2])
+
+    def test_bad_interiors(self):
+        bad = [
+            {"props": {"x": {"kind": "spaceship"}}},
+            {"floors": {"f": {"pattern": "lava", "ramp": ["d1"]}}},
+            {"floors": {"f": {"pattern": "planks"}}},
+            {"walls": {"w": {"ramp": ["n1"], "rows": 9}}},
+            {"export_scales": [0], "props": {"bed": {}}},
+            {"frames": 1, "props": {"bed": {}}},
+            {"props": {"bed": {"color": ["nope"]}}},
+            {"props": {"bed": {"tiles": [2, 2]}}},
+            {"wall": {}},
+            {},
+        ]
+        for i, it in enumerate(bad):
+            with self.subTest(case=i), self.assertRaises(vf.SpecError):
+                vfinterior.validate_interior({"name": "x", "palette": "forge", "interior": it})
 
 
 class Kit(unittest.TestCase):

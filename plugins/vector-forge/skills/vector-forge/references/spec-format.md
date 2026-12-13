@@ -207,6 +207,28 @@ Aseprite-style: `frames` (array of `{filename, frame: {x, y, w, h}, duration}`),
 
 The source is 2 x 3 tiles: top-left a thumbnail, top-right the inner corners, a 2 x 2 island below. With `variants` > 1, the first animation's frames are the variants (use `"variant"` tracks or `{"values": [...]}` fields). Outputs: `<name>_tileset.png/.svg/.json`, `svg/<name>_tile_XX_mM.svg`, `<name>_source.svg`, `<name>_demo.svg`, `<name>_preview.png`. The JSON gives each tile's `mask`, `variant` and rectangle, `meta.lookup` (any 8-neighbour mask, N=1 NE=2 E=4 SE=8 S=16 SW=32 W=64 NW=128, to a tile index) and `meta.rule_tiles` for Unity's Rule Tile.
 
+## Interiors (`interior`)
+
+```json
+"interior": {
+  "export_scales": [1, 2, 4], "outline": "m0", "frames": 8, "fps": 8,
+  "border": {"fill": "m1", "line": "m0", "shade": "m2", "inset": 3},
+  "walls": {"cream": {"pattern": "panel", "ramp": ["n0", "n1", "n2", "n3"], "trim": ["m0", "n3", "n2"], "baseboard": ["m0", "d1", "d2", "d3"], "rows": 2, "variants": 2}},
+  "floors": {"oak": {"pattern": "planks", "ramp": ["d0", "d1", "d2", "d3"], "variants": 3}},
+  "props": {"bed": {"kind": "double_bed", "cloth": ["r0", "r1", "r2", "r3"]}, "clock": {}, "stove": {"on": true}, "rug": {"tiles": [3, 2]}}
+}
+```
+
+Tiles are 16 units; `export_scales` gives the PNG sizes (`[1, 2, 4]` → 16, 32 and 64 px tiles). Give at least one of `walls`, `floors` and `props`. Colours are palette keys or hex.
+
+- `floors.<name>.pattern`: `planks`, `herringbone`, `parquet`, `checker`, `tiles`, `bricks`, `stone`, `carpet`, `mosaic`. Needs a `ramp` (3–4 colours, dark → light); `accent` and `variants` are optional.
+- `walls.<name>.pattern`: `plain`, `stripes`, `vstripes`, `dots`, `wood`, `panel`, `bricks`, `tiles`; `rows` 1–4 tiles high, `ramp` required, `accent`, `trim`, `baseboard` and `variants` optional.
+- `props.<id>`: `kind` defaults to the id. Kinds: `armchair`, `bathtub`, `bed`, `bookshelf`, `chair`, `clock`, `counter`, `crate`, `desk`, `door`, `double_bed`, `dresser`, `floor_lamp`, `fridge`, `nightstand`, `painting`, `plant`, `rug`, `shelf`, `sink`, `sofa`, `stove`, `table`, `table_lamp`, `toilet`, `tv`, `wardrobe`, `window`. Options: `color` / `cloth` / other ramps, `on` (stove), `curtains` (window), `items` (shelves), `tiles: [w, h]` (rugs, shelves and counters only, 1–6), `animate: false`.
+- `frames` (2–24) and `fps` (1–30) time the animated props: `clock`, `plant`, `floor_lamp`, `table_lamp`, `tv`, `window`, `sink`, `bathtub`, and `stove` when it is on.
+- `demo: false` skips the demo room.
+
+Outputs: `<name>_atlas.svg`; `svg/<name>_<piece>.svg` (animated SVGs for animated props) and `svg/<name>_border_tile_XX_mM.svg`; `<name>_border_source.svg`; `<name>_demo.svg` (tiles defined once and reused); per size `<name>_<px>_atlas.png/.json` (each sprite's rectangle, pivot, group, kind and frame, `meta.rule_tiles` for floors and walls, `meta.animations` with sprite names, fps and loop), `<name>_<px>_border_tileset.png/.json` (47 tiles, bitmask lookup, blob rule tile) and `<name>_<px>_demo.png`; `<name>_demo.gif` and `<name>_preview.png`.
+
 ## Kit characters (`vectorforge.py kit`)
 
 `kit` writes an ordinary spec, so everything above applies to it. The pieces live in a 28 x 28 design cell, facing right, with the feet on y = 25.2. Parts: `shadow`, `root` (moves the whole body), `cape` / `hair` (follow with `delay`), `shield`, `arm_back`, `leg_back`, `leg_front`, `body`, `head`, `top`, `weapon`, `arm_front`, `arrow` (bows), `spark` (staves and wands), `smear` (swings). Palette letters (darkest first): skin `K k j`, hair `h H I`, metal `M N O Q`, primary `p P R`, secondary `s S T`, plus `l L` leather, `w` wood, `g G` gold, `b B` bone, `e` ink, `E` off-white, `r` red glow, `y` straw. Change a slot's letters in `palette` to recolour every piece. The written spec keeps the options in `kit`.

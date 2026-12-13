@@ -20,6 +20,8 @@
 //                                             wall rows, furniture with a bottom pivot) and Rule Tiles for
 //                                             every floor and wall (VectorForgeRuleTiles.cs). UI kit atlases
 //                                             (kind "ui_kit") carry a 9-slice border per sprite and PPU 100.
+//                                             Animated props (lamps, clocks, plants, curtains, TV, water) get a
+//                                             looping clip each in <prefix>_Animations/.
 // Menus: Tools > VectorForge > Reimport VectorForge Assets
 //        Tools > VectorForge > UI > Setup Canvas Scaler > 1920x1080 ... (Scale With Screen Size)
 //        Tools > VectorForge > UI > Create Sprite Atlas From Selected Folder (Bilinear, no compression)
@@ -68,7 +70,10 @@ namespace VectorForge.EditorTools
         public VFBackground background;
         public string variant_of; public string layer_of; public string layer;
         public VFRuleTile[] rule_tiles;
+        public VFAtlasAnim[] animations;
     }
+    // looping prop animations inside an atlas (interiors: lamps, clocks, plants, curtains, TV, water)
+    [Serializable] internal class VFAtlasAnim { public string name; public string[] sprites; public float fps; public bool loop; }
     [Serializable] internal class VFTile { public int index, mask, variant, x, y, w, h; }
     [Serializable] internal class VFSprite { public string name; public int x, y, w, h; public float[] pivot; public int[] border; }
     [Serializable] internal class VFRule { public string[] sprites; public string output; public int[] neighbors; }
@@ -102,7 +107,7 @@ namespace VectorForge.EditorTools
     public class VectorForgePostprocessor : AssetPostprocessor
     {
         // Bump when the import logic changes so Unity re-runs it.
-        public override uint GetVersion() => 8;
+        public override uint GetVersion() => 9;
 
         internal static VFInfo Identify(string assetPath)
         {
@@ -266,6 +271,7 @@ namespace VectorForge.EditorTools
         {
             var sheets = new List<string>();
             var ruleSources = new List<string>();
+            var animAtlases = new List<string>();
             foreach (string path in imported)
             {
                 string candidate = path;
@@ -277,13 +283,16 @@ namespace VectorForge.EditorTools
                 if (info.kind == VFKind.Sheet) sheets.Add(candidate);
                 if ((info.kind == VFKind.Atlas || info.kind == VFKind.Tileset) && info.doc.meta.rule_tiles != null
                     && info.doc.meta.rule_tiles.Length > 0) ruleSources.Add(candidate);
+                if (info.kind == VFKind.Atlas && info.doc.meta.animations != null && info.doc.meta.animations.Length > 0)
+                    animAtlases.Add(candidate);
             }
-            if (sheets.Count == 0 && ruleSources.Count == 0) return;
+            if (sheets.Count == 0 && ruleSources.Count == 0 && animAtlases.Count == 0) return;
             // Build clips and Rule Tiles after the import finishes (sprites must exist as sub-assets).
             EditorApplication.delayCall += () =>
             {
                 foreach (string s in sheets.Distinct()) VectorForgeAnimations.Build(s);
                 foreach (string s in ruleSources.Distinct()) VectorForgeRuleTiles.Build(s);
+                foreach (string s in animAtlases.Distinct()) VectorForgeAtlasClips.Build(s);
             };
         }
     }
@@ -397,6 +406,50 @@ namespace VectorForge.EditorTools
             }
             AssetDatabase.SaveAssets();
             Debug.Log($"VectorForge: imported {info.prefix} ({clips.Count} animation clips)");
+        }
+    }
+
+    // One looping AnimationClip (SpriteRenderer) per animated prop of an atlas, in <prefix>_Animations/.
+    // Place the prop's first sprite, add an Animator and drop the clip on it (or use the clip in a controller).
+    internal static class VectorForgeAtlasClips
+    {
+        internal static void Build(string atlasPath)
+        {
+            VFInfo info = VectorForgePostprocessor.Identify(atlasPath);
+            if (info == null || info.kind != VFKind.Atlas || info.doc.meta.animations == null) return;
+            Dictionary<string, Sprite> sprites = AssetDatabase.LoadAllAssetRepresentationsAtPath(atlasPath)
+                .OfType<Sprite>().GroupBy(s => s.name).ToDictionary(g => g.Key, g => g.First());
+            if (sprites.Count == 0) return;
+            string dir = (Path.GetDirectoryName(atlasPath) ?? "Assets").Replace('\\', '/');
+            string animDir = $"{dir}/{info.prefix}_Animations";
+            int made = 0;
+            foreach (VFAtlasAnim a in info.doc.meta.animations)
+            {
+                if (a == null || a.sprites == null || a.sprites.Length < 2) continue;
+                if (!AssetDatabase.IsValidFolder(animDir)) AssetDatabase.CreateFolder(dir, info.prefix + "_Animations");
+                float fps = a.fps > 0 ? a.fps : 8f;
+                string clipPath = $"{animDir}/{info.prefix}_{a.name}.anim";
+                AnimationClip clip = AssetDatabase.LoadAssetAtPath<AnimationClip>(clipPath);
+                bool isNew = clip == null;
+                if (isNew) clip = new AnimationClip { name = $"{info.prefix}_{a.name}" };
+                clip.frameRate = fps;
+                var keys = new List<ObjectReferenceKeyframe>();
+                for (int i = 0; i < a.sprites.Length; i++)
+                    if (sprites.TryGetValue(a.sprites[i], out Sprite sp))
+                        keys.Add(new ObjectReferenceKeyframe { time = i / fps, value = sp });
+                if (keys.Count < 2) continue;
+                keys.Add(new ObjectReferenceKeyframe { time = keys.Count / fps, value = keys[keys.Count - 1].value });
+                AnimationUtility.SetObjectReferenceCurve(clip, EditorCurveBinding.PPtrCurve("", typeof(SpriteRenderer), "m_Sprite"),
+                                                         keys.ToArray());
+                AnimationClipSettings cs = AnimationUtility.GetAnimationClipSettings(clip);
+                cs.loopTime = a.loop;
+                AnimationUtility.SetAnimationClipSettings(clip, cs);
+                if (isNew) AssetDatabase.CreateAsset(clip, clipPath);
+                else EditorUtility.SetDirty(clip);
+                made++;
+            }
+            AssetDatabase.SaveAssets();
+            if (made > 0) Debug.Log($"VectorForge: {info.prefix}: {made} prop animation clips");
         }
     }
 

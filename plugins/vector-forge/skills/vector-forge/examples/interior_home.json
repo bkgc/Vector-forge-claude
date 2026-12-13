@@ -1,0 +1,200 @@
+{
+  "name": "home",
+  "palette": "forge",
+  "interior": {
+    "export_scales": [
+      1,
+      2,
+      4
+    ],
+    "outline": "m0",
+    "border": {
+      "fill": "m1",
+      "line": "m0",
+      "shade": "m2",
+      "inset": 3
+    },
+    "walls": {
+      "cream": {
+        "pattern": "panel",
+        "ramp": [
+          "n0",
+          "n1",
+          "n2",
+          "n3"
+        ],
+        "accent": [
+          "d0",
+          "d1",
+          "d2",
+          "d3"
+        ],
+        "trim": [
+          "m0",
+          "n3",
+          "n2"
+        ],
+        "baseboard": [
+          "m0",
+          "d1",
+          "d2",
+          "d3"
+        ],
+        "rows": 2,
+        "variants": 2
+      },
+      "blue": {
+        "pattern": "stripes",
+        "ramp": [
+          "b0",
+          "b1",
+          "b2",
+          "b3"
+        ],
+        "accent": [
+          "b0",
+          "b1",
+          "b2",
+          "b3"
+        ],
+        "baseboard": [
+          "m0",
+          "w1",
+          "w2",
+          "w3"
+        ],
+        "rows": 2,
+        "variants": 2
+      }
+    },
+    "floors": {
+      "oak": {
+        "pattern": "planks",
+        "ramp": [
+          "d0",
+          "d1",
+          "d2",
+          "d3"
+        ],
+        "variants": 2
+      },
+      "tiles": {
+        "pattern": "checker",
+        "ramp": [
+          "m1",
+          "m2",
+          "m3",
+          "m4"
+        ],
+        "accent": [
+          "n0",
+          "n1",
+          "n2",
+          "n3"
+        ]
+      },
+      "parquet": {
+        "pattern": "herringbone",
+        "ramp": [
+          "w0",
+          "w1",
+          "w2",
+          "w3"
+        ]
+      },
+      "carpet": {
+        "pattern": "carpet",
+        "ramp": [
+          "c0",
+          "c1",
+          "c2",
+          "c3"
+        ],
+        "variants": 2
+      }
+    },
+    "props": {
+      "bed": {
+        "kind": "double_bed",
+        "color": [
+          "b0",
+          "b1",
+          "b2",
+          "b3"
+        ]
+      },
+      "nightstand": {},
+      "bookshelf": {
+        "wood": [
+          "w0",
+          "w1",
+          "w2",
+          "w3"
+        ],
+        "seed": 3
+      },
+      "wardrobe": {},
+      "rug": {
+        "color": [
+          "c0",
+          "c1",
+          "c2",
+          "c3"
+        ]
+      },
+      "plant": {},
+      "window": {
+        "color": [
+          "p0",
+          "p1",
+          "p2",
+          "p3"
+        ]
+      },
+      "painting": {},
+      "door": {
+        "wood": [
+          "w0",
+          "w1",
+          "w2",
+          "w3"
+        ]
+      },
+      "sofa": {
+        "color": [
+          "e0",
+          "e1",
+          "e2",
+          "e3"
+        ]
+      },
+      "table": {
+        "cloth": [
+          "n0",
+          "n1",
+          "n2",
+          "n3"
+        ]
+      },
+      "chair": {},
+      "tv": {
+        "wood": [
+          "w0",
+          "w1",
+          "w2",
+          "w3"
+        ]
+      },
+      "floor_lamp": {},
+      "clock": {},
+      "shelf": {
+        "seed": 5
+      },
+      "stove": {
+        "on": true
+      },
+      "sink": {},
+      "table_lamp": {}
+    }
+  }
+}

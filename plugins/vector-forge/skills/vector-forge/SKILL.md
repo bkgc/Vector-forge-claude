@@ -141,6 +141,13 @@ Every effect spec gets a `"vfx"` block: `{"blend": "additive" | "normal", "layer
 - **Tilesets.** A tileset source is 2 x 3 tiles (`"size": [2T, 3T]`, `"tileset": {"tile": T, "variants": n}`): top-left a thumbnail, top-right the inner corners (a full tile with corner holes), and a 2 x 2 island below. VectorForge cuts it into the 47 blob-autotile cases per variant: `<name>_tileset.png/.svg`, one SVG per tile, `<name>_tileset.json` with the 8-neighbour bitmask lookup and Unity Rule Tile rules, and `<name>_demo.svg` + `<name>_preview.png` with a demo map. Tiles must match at the edges; lint checks the seams.
 - Keep the gameplay plane readable: the characters must stand out from everything behind them.
 
+## Interior rules (rooms, houses, shops)
+
+- **By pieces, like the rest of the world.** An `interior` spec builds a room kit, not a picture: floor tiles, wall strips (top, middle and baseboard rows), a 47-case room border autotile and each piece of furniture as its own sprite and SVG. The demo room only shows how they fit; the engine assembles the real rooms.
+- **Floors and walls tile with no seam.** Every floor pattern wraps on both axes and every wall wraps sideways; give 2–3 `variants` so a large room does not repeat visibly. Floors and walls also get Unity Rule Tile rules.
+- **Furniture stands on its tile.** Props are drawn in 3/4 view inside whole-tile boxes (a double bed is 2 x 2, a single bed, chair or bookshelf 1 x 2) with a soft outline, one light from the top-left and the pivot at the bottom centre. Lint warns when art leaves its box.
+- **Alive where possible.** The clock ticks, plants sway, lamps and the TV glow, the stove burns when `"on": true`, the sink drips, the bath ripples and the window's clouds and curtains drift. Each animated prop gets `frames` sprites, an animated SVG and an entry in `meta.animations`, which the Unity importer turns into a looping clip. Use `"animate": false` to keep one still.
+
 ## Tracing a picture (`vectorize` and `image`)
 
 - `vectorforge.py vectorize picture.png art/thing.json --colors 8 --size 64` traces a reference into a spec of editable `path` shapes (one per colour, largest first, holes kept), ready to split into parts and animate.
