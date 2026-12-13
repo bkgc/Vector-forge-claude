@@ -28,6 +28,7 @@ import vfinterior  # noqa: E402
 import vfscene  # noqa: E402
 import vfactor  # noqa: E402
 import vfui  # noqa: E402
+import vfmagic  # noqa: E402
 from PIL import Image  # noqa: E402
 
 EXAMPLES = sorted(glob.glob(os.path.join(SKILL, "examples", "*.json")))
@@ -770,6 +771,104 @@ class UIKit(unittest.TestCase):
         for extra in ({"scale": 0}, {"export_scales": [9]}, {"size": [8, 8]}):
             with self.subTest(extra=extra), self.assertRaises(vf.SpecError):
                 vfui.validate(dict({"name": "x", "uikit": {}}, **extra), vf.HELPERS)
+
+
+class Magic(unittest.TestCase):
+    """Spell VFX: one effect drawn once as glowing marks, coloured per element (vfmagic)."""
+
+    def test_spells_example(self):
+        tmp = tempfile.mkdtemp()
+        res = vf.render(os.path.join(SKILL, "examples", "magic_spells.json"), tmp)
+        self.assertEqual(res["lint"], [])
+        self.assertEqual(set(res["effects"]), {"nova", "flare", "vortex", "portal", "bolt", "pillar"})
+        nova = read_json(tmp, "spells_nova_sheet.json")
+        tags = {t["name"]: t for t in nova["meta"]["frameTags"]}
+        self.assertEqual(list(tags), ["fire", "arcane", "ice", "nature", "earth", "wind", "spirit", "blood", "void"])
+        self.assertTrue(all(not t["loop"] and t["to"] - t["from"] == 16 for t in tags.values()))
+        self.assertEqual(nova["meta"]["cell"], {"w": 128, "h": 128})              # 64 units at scale 2
+        self.assertEqual(nova["meta"]["vfx"]["blend"], "additive")
+        self.assertEqual(nova["meta"]["unity"], {"ppu": 64, "pivot": [0.5, 0.5]})
+        bolt = read_json(tmp, "spells_bolt_sheet.json")
+        names = [t["name"] for t in bolt["meta"]["frameTags"]]
+        self.assertEqual(names[:3], ["holy_initial", "holy_loop", "holy_impact"])
+        self.assertEqual(len(names), 15)
+        self.assertEqual({t["name"]: t["loop"] for t in bolt["meta"]["frameTags"][:3]},
+                         {"holy_initial": False, "holy_loop": True, "holy_impact": False})
+        self.assertEqual(bolt["meta"]["vfx"]["end_phase"], "impact")
+        pillar = read_json(tmp, "spells_pillar_sheet.json")
+        self.assertEqual(pillar["meta"]["unity"]["pivot"], [0.5, 0.125])
+        for f in ("spells_vortex_fire_loop.svg", "spells_portal_sheet.svg", "spells_pillar_holy.svg"):
+            self.assertTrue(os.path.exists(os.path.join(tmp, f)), f)
+        with open(os.path.join(tmp, "spells_vortex_fire_loop.svg"), encoding="utf-8") as f:
+            txt = f.read()
+        self.assertIn("<animate", txt)
+        self.assertIn('repeatCount="indefinite"', txt)
+        self.assertEqual(len(res["gifs"]), 6)
+        with Image.open(os.path.join(tmp, "spells_nova_sheet.png")) as im:
+            self.assertEqual(im.size, (17 * 128, 9 * 128))
+            core = im.getpixel((10 * 128 + 64, 64))                            # fire at its peak: white-hot core
+            self.assertGreater(sum(core[:3]), 600)
+
+    def test_one_geometry_many_colours(self):
+        """Every element row has the same silhouette; only the colours change."""
+        d = {"name": "m", "scale": 1, "magic": {"elements": ["fire", "ice"], "gif": False,
+                                                 "effects": [{"style": "burst", "frames": 6}]}}
+        res, out = render_dict(d)
+        with Image.open(os.path.join(out, "m_burst_sheet.png")) as im:
+            a = im.crop((0, 0, im.width, 64)).getchannel("A")
+            b = im.crop((0, 64, im.width, 128)).getchannel("A")
+            self.assertEqual(list(a.getdata()), list(b.getdata()))
+            ca = {px for px in im.crop((0, 0, im.width, 64)).getdata() if px[3] == 255}
+            cb = {px for px in im.crop((0, 64, im.width, 128)).getdata() if px[3] == 255}
+            self.assertTrue(ca and cb and not ca & cb)
+
+    def test_custom_ramp_phases_and_export_scales(self):
+        d = {"name": "c", "scale": 1, "export_scales": [3],
+             "magic": {"elements": [{"name": "acid", "ramp": ["#102010", "#40a040", "#e0ffc0"]}], "ppu": 16,
+                       "effects": [{"id": "hole", "style": "vortex", "phases": {"loop": 6}, "size": 48, "seed": 3}]}}
+        res, out = render_dict(d)
+        doc = read_json(out, "c_hole_sheet.json")
+        self.assertEqual([t["name"] for t in doc["meta"]["frameTags"]], ["acid_initial", "acid_loop", "acid_end"])
+        self.assertEqual(doc["meta"]["frameTags"][1]["to"] - doc["meta"]["frameTags"][1]["from"], 5)
+        self.assertEqual(doc["meta"]["unity"]["ppu"], 16)
+        big = read_json(out, "x3", "c_hole_sheet.json")
+        self.assertEqual(big["meta"]["cell"], {"w": 144, "h": 144})
+        self.assertEqual(big["meta"]["unity"]["ppu"], 48)
+        with Image.open(os.path.join(out, "c_hole_sheet.png")) as im:
+            cols = {px[:3] for px in im.getdata() if px[3] == 255}
+        self.assertTrue({(16, 32, 16), (224, 255, 192)} <= cols)            # the custom ramp, dark edge to core
+
+    def test_vortex_eye_stays_dark(self):
+        F = vfmagic.style_vortex(64, {"initial": 1, "loop": 4, "end": 1}, 7)["loop"][0]
+        lv = F.levels(vfmagic.thresholds(6))
+        self.assertIsNone(lv[0][2])                     # the faintest step keeps the eye
+        self.assertIsNotNone(lv[3][2])                  # brighter steps are cut out of it
+        img = vc.rasterize(vfmagic.frame_nodes(lv, [(i * 40, 0, 0, 255) for i in range(6)], 64), 64, 64, 64)
+        self.assertLessEqual(img.getpixel((32, 32))[0], 40)
+
+    def test_bad_magic(self):
+        bad = [
+            [],
+            {"effects": []},
+            {"effects": [{"style": "meteor"}]},
+            {"effects": [{"style": "nova"}]},
+            {"elements": ["plasma"], "effects": [{"style": "burst"}]},
+            {"elements": [{"name": "x", "ramp": ["#000"]}], "effects": [{"style": "burst"}]},
+            {"effects": [{"style": "burst", "frames": 2}]},
+            {"effects": [{"style": "burst", "phases": {"loop": 4}}]},
+            {"effects": [{"style": "vortex", "frames": 8}]},
+            {"effects": [{"style": "vortex", "phases": {"loop": 2}}]},
+            {"effects": [{"style": "beam", "size": 300}]},
+            {"effects": [{"style": "burst"}, {"style": "burst"}]},
+            {"effects": [{"style": "burst"}], "ppu": 0},
+            {"effects": [{"style": "burst"}], "sound": True},
+        ]
+        for i, m in enumerate(bad):
+            with self.subTest(case=i), self.assertRaises(vf.SpecError):
+                vfmagic.validate({"name": "x", "magic": m}, vf.HELPERS)
+        for extra in ({"scale": 0}, {"export_scales": [9]}, {"size": [8, 8]}):
+            with self.subTest(extra=extra), self.assertRaises(vf.SpecError):
+                vfmagic.validate(dict({"name": "x", "magic": {"effects": [{"style": "burst"}]}}, **extra), vf.HELPERS)
 
 
 class Kit(unittest.TestCase):

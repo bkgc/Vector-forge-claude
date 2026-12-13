@@ -332,6 +332,34 @@ Outputs:
 - `<name>_toggle_<material>_sheet` (`turn_on`, `turn_off`), `<name>_frame_<color>_<size>_sheet` (`pulse`, looping) and `<name>_spinner_<style>_<color>_sheet` (`spin`, looping), each with an animated SVG and a GIF in `gifs/`.
 - `<name>_preview.png`: the atlas, stretched 9-slice tests and the animation frames.
 
+## Magic (`magic`)
+
+Spell effects drawn once and coloured per element, in vectors. No `size` or `parts` at the top level. Top-level keys: `name`, `magic`, `palette`, `scale` (1–8, default 2: pixels per unit in the PNGs), `export_scales`, `description`.
+
+```jsonc
+{"name": "spells", "scale": 2, "magic": {
+  "elements": ["fire", "arcane", "ice"],          // presets, "all", or {"name": "acid", "ramp": [3-8 colours, dark to light]}
+  "ppu": 32,                                      // Unity pixels per unit at scale 1; the sheet gets ppu x scale
+  "gif": true,
+  "effects": [
+    {"id": "nova", "style": "pinwheel"},          // one-shot: "frames" 4-32
+    {"id": "flare", "style": "burst", "frames": 17, "fps": 15},
+    {"id": "pillar", "style": "beam", "elements": ["holy", "ice"]},
+    {"id": "vortex", "style": "vortex", "phases": {"initial": 3, "loop": 12, "end": 4}},
+    {"id": "portal", "style": "portal"},
+    {"id": "bolt", "style": "projectile", "size": 32, "seed": 7}   // phases initial, loop, impact
+  ]
+}}
+```
+
+Presets: fire, arcane, ice, nature, earth, wind, spirit, blood, void (the default set), holy, lightning, poison. `size` is the square cell in design units (16–128; pinwheel, burst, vortex and portal 64, beam 48, projectile 32). `fps` 1–60. A phased effect takes `phases` (loop 4–24 frames, the others 1–24) and no `frames`; a one-shot takes `frames` and no `phases`. An effect can list its own `elements`.
+
+Outputs per effect (`<name>_<id>`):
+
+- `_sheet.png` + `.json`: one row per tag. One-shot tags are the element names; phased tags are `<element>_initial`, `<element>_loop` (looping) and `<element>_end` or `<element>_impact`. `meta.vfx` has `blend` `additive`, `layer` `front`, `phased`, `end_phase` and `elements`; `meta.unity` has `ppu` and `pivot` (centre, or the ground line for `beam`); `meta.magic` has the style.
+- `_sheet.svg` (the vector atlas) and `<name>_<id>_<tag>.svg`, one self-playing SVG per tag.
+- `<name>_<id>.gif`: every element side by side on a dark background. `x<N>/` sheets for each `export_scales` entry. `<name>_preview.png` shows every effect.
+
 ## Kit characters (`vectorforge.py kit`)
 
 `kit` writes an ordinary spec, so everything above applies to it. The pieces live in a 28 x 28 design cell, facing right, with the feet on y = 25.2. Parts: `shadow`, `root` (moves the whole body), `cape` / `hair` (follow with `delay`), `shield`, `arm_back`, `leg_back`, `leg_front`, `body`, `head`, `top`, `weapon`, `arm_front`, `arrow` (bows), `spark` (staves and wands), `smear` (swings). Palette letters (darkest first): skin `K k j`, hair `h H I`, metal `M N O Q`, primary `p P R`, secondary `s S T`, plus `l L` leather, `w` wood, `g G` gold, `b B` bone, `e` ink, `E` off-white, `r` red glow, `y` straw. Change a slot's letters in `palette` to recolour every piece. The written spec keeps the options in `kit`.
