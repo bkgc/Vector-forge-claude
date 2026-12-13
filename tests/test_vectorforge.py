@@ -1,0 +1,257 @@
+"""VectorForge tests: the vector core, spec validation, every example, and golden files.
+
+    python tests/test_vectorforge.py -v
+    VF_UPDATE_GOLDEN=1 python tests/test_vectorforge.py     (after an intended visual change)
+
+Golden hashes are made with the Pillow version pinned in requirements-dev.txt.
+"""
+
+import glob
+import hashlib
+import io
+import json
+import os
+import sys
+import tempfile
+import unittest
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+SKILL = os.path.join(ROOT, "plugins", "vector-forge", "skills", "vector-forge")
+sys.path.insert(0, os.path.join(SKILL, "scripts"))
+
+import vectorforge as vf  # noqa: E402
+import vfcore as vc  # noqa: E402
+import vftrace  # noqa: E402
+from PIL import Image  # noqa: E402
+
+EXAMPLES = sorted(glob.glob(os.path.join(SKILL, "examples", "*.json")))
+GOLDEN = os.path.join(os.path.dirname(os.path.abspath(__file__)), "golden.json")
+GOLDEN_SPECS = ["slime", "ui_button", "vfx_explosion", "humanoid"]
+# Examples whose lint list is allowed to be non-empty, with the reason.
+LINT_EXPECTED = {"topdown_hero": "shows the genre lint: a top-down player without attack/hurt"}
+
+
+def sha(data):
+    return hashlib.sha256(data).hexdigest()[:16]
+
+
+def spec(**kw):
+    base = {"name": "t", "size": [16, 16], "parts": [{"id": "a", "shapes": [{"type": "rect", "box": [4, 4, 12, 12], "fill": "8"}]}]}
+    base.update(kw)
+    return base
+
+
+def read_json(*parts):
+    with open(os.path.join(*parts), encoding="utf-8") as f:
+        return json.load(f)
+
+
+def load(*parts):
+    with Image.open(os.path.join(*parts)) as im:
+        return im.convert("RGBA")
+
+
+def render_dict(d, **kw):
+    tmp = tempfile.mkdtemp()
+    p = os.path.join(tmp, d["name"] + ".json")
+    with open(p, "w", encoding="utf-8") as f:
+        json.dump(d, f)
+    return vf.render(p, os.path.join(tmp, "out"), **kw), os.path.join(tmp, "out")
+
+
+class Core(unittest.TestCase):
+    def test_colours(self):
+        self.assertEqual(vc.parse_hex("#1a1c2c"), (26, 28, 44, 255))
+        self.assertEqual(vc.parse_hex("fff8"), (255, 255, 255, 136))
+        self.assertEqual(vc.to_hex((26, 28, 44, 255)), "#1a1c2c")
+        ramp = vc.hue_shift_ramp(vc.parse_hex("#e0a070"), 5)
+        self.assertEqual(len(ramp), 5)
+        self.assertLess(vc.luminance(ramp[0]), vc.luminance(ramp[-1]))
+
+    def test_matrices(self):
+        m = vc.around(10, 10, vc.rotate(90))
+        x, y = vc.apply(m, 20, 10)
+        self.assertAlmostEqual(x, 10, places=6)
+        self.assertAlmostEqual(y, 20, places=6)
+        self.assertTrue(vc.is_identity(vc.mul(vc.translate(3, 4), vc.translate(-3, -4))))
+
+    def test_svg_path_parser(self):
+        cmds = vc.parse_svg_path("M0 0 h10 v10 H0 Z m2 2 c1 0 2 1 2 2 s1 2 2 2 q1 1 2 0 t2 0 a3 3 0 0 1 3 3")
+        self.assertEqual(cmds[0], ("M", 0.0, 0.0))
+        self.assertIn("Z", [c[0] for c in cmds])
+        self.assertTrue(all(c[0] in "MLCZ" for c in cmds))
+        bb = vc.path_bbox(vc.parse_svg_path("M1 2 L9 2 L9 8 Z"))
+        self.assertEqual(tuple(round(v, 6) for v in bb), (1, 2, 9, 8))
+
+    def test_rasterize_coverage(self):
+        nodes = [vc.Shape(vc.p_rect(0, 0, 5, 10), fill=(255, 0, 0, 255))]
+        im = vc.rasterize(nodes, 10, 10, 40, 40)
+        self.assertEqual(im.size, (40, 40))
+        self.assertEqual(im.getpixel((5, 20))[3], 255)
+        self.assertEqual(im.getpixel((35, 20))[3], 0)
+        # an anti-aliased edge: half-covered pixels are partly transparent
+        nodes = [vc.Shape(vc.p_rect(0, 0, 5.5, 10), fill=(255, 0, 0, 255))]
+        a = vc.rasterize(nodes, 10, 10, 10, 10).getpixel((5, 5))[3]
+        self.assertTrue(60 < a < 200, a)
+
+    def test_evenodd_hole(self):
+        ring = vc.p_rect(0, 0, 10, 10) + vc.p_rect(3, 3, 7, 7)
+        im = vc.rasterize([vc.Shape(ring, fill=(0, 0, 255, 255), rule="evenodd")], 10, 10, 20, 20)
+        self.assertEqual(im.getpixel((10, 10))[3], 0)
+        self.assertEqual(im.getpixel((2, 2))[3], 255)
+
+    def test_svg_writer(self):
+        nodes = [vc.Shape(vc.p_ellipse(5, 5, 4), fill=vc.Radial(5, 5, 4, 4, [(0, (255, 255, 255, 255)), (1, (0, 0, 0, 0))]))]
+        svg = vc.to_svg(nodes, 10, 10, 100, 100, title="t")
+        self.assertTrue(svg.startswith("<svg") or svg.startswith("<?xml"))
+        self.assertIn("radialGradient", svg)
+        self.assertIn('viewBox="0 0 10 10"', svg)
+
+    def test_animated_svg(self):
+        f = [[vc.Shape(vc.p_rect(0, 0, 4, 4), fill=(255, 0, 0, 255))], [vc.Shape(vc.p_rect(4, 4, 8, 8), fill=(0, 255, 0, 255))]]
+        svg = vc.animated_svg(f, [100, 200], 8, 8, 64, 64, loop=True, title="a")
+        self.assertIn("<animate", svg)
+        self.assertIn("indefinite", svg)
+
+
+class Spec(unittest.TestCase):
+    def test_palette_and_colours(self):
+        pal = vf.build_palette({"$base": "sweetie16", "$ramps": {"skin": {"base": "#e0a070", "steps": 4}}, "x": "#102030"})
+        self.assertIn("skin3", pal)
+        self.assertEqual(vf.color(pal, "x"), (16, 32, 48, 255))
+        self.assertIn(vf.color(pal, "0@0.5")[3], (127, 128))
+        with self.assertRaises(vf.SpecError):
+            vf.color(pal, "nope")
+
+    def test_track_values(self):
+        self.assertEqual(vf.track_value([1, 2, 3], 1, 3, 0, True), 2)
+        self.assertEqual(vf.track_value(5, 1, 3, 0, True), 5)
+        self.assertAlmostEqual(vf.track_value([[0, 0], [0.5, 10]], 1, 4, 0, True), 5)
+        self.assertEqual(vf.track_value({"values": [7, 8]}, 1, 2, 0, True), 8)
+        self.assertEqual(vf.track_value({"values": [7, 8], "delay": 1}, 1, 2, 0, True), 7)
+        with self.assertRaises(vf.SpecError):
+            vf.track_value([1, 2], 0, 3, 0, True)
+
+    def test_validation_errors(self):
+        for bad in (spec(size=[0, 4]),
+                    spec(parts=[{"id": "a", "parent": "zz", "shapes": []}]),
+                    spec(parts=[{"id": "a", "shapes": [{"type": "unknown"}]}]),
+                    spec(nine_slice=[1, 2])):
+            with self.assertRaises(vf.SpecError, msg=json.dumps(bad)[:80]):
+                render_dict(bad)
+
+    def test_parent_cycle(self):
+        with self.assertRaises(vf.SpecError):
+            vf.validate(spec(parts=[{"id": "a", "parent": "b", "shapes": []}, {"id": "b", "parent": "a", "shapes": []}]))
+
+    def test_outputs_and_scale(self):
+        d = spec(name="box", scale=4, export_scales=[8], margin=2,
+                 animations={"idle": {"frames": 2, "fps": 4, "tracks": {"a": {"rot": [0, 45]}}},
+                             "still": {"frames": 1}})
+        res, out = render_dict(d, write_frames=True)
+        meta = read_json(out, "box_sheet.json")
+        self.assertEqual(meta["meta"]["app"], "VectorForge")
+        self.assertEqual(meta["frames"][0]["frame"]["w"], (16 + 4) * 4)
+        self.assertEqual([t["name"] for t in meta["meta"]["frameTags"]], ["idle", "still"])
+        for f in ("box_sheet.png", "box_sheet.svg", "box_idle.svg", "box_idle.gif", "box_still.png",
+                  "box_still.svg", "box_preview.png", "svg/box_idle_0.svg", "x8/box_sheet.png"):
+            self.assertTrue(os.path.exists(os.path.join(out, f)), f)
+        with Image.open(os.path.join(out, "box_sheet.png")) as a, Image.open(os.path.join(out, "x8", "box_sheet.png")) as b:
+            self.assertEqual((b.size[0], b.size[1]), (a.size[0] * 2, a.size[1] * 2))
+
+    def test_recolor_follows_shading(self):
+        d = spec(name="rc", parts=[{"id": "a", "shapes": [{"type": "circle", "center": [8, 8], "r": 6, "fill": "9", "shade": True}]}],
+                 recolors={"red": {"9": "2"}}, effects={"flash": True})
+        res, out = render_dict(d)
+        base, red = load(out, "rc_sheet.png"), load(out, "rc_red_sheet.png")
+        cx, cy = base.size[0] // 2, base.size[1] // 2
+        b, r = base.getpixel((cx, cy)), red.getpixel((cx, cy))
+        self.assertGreater(b[2], b[0])   # blue
+        self.assertGreater(r[0], r[2])   # red
+        flash = load(out, "rc_flash_sheet.png").getpixel((cx, cy))
+        self.assertEqual(flash[:3], (255, 255, 255))
+
+    def test_layers_split(self):
+        d = spec(name="ly", parts=[{"id": "body", "shapes": [{"type": "rect", "box": [2, 2, 8, 14], "fill": "8"}]},
+                                   {"id": "sword", "shapes": [{"type": "rect", "box": [10, 2, 14, 14], "fill": "c"}]}],
+                 layers={"sword": ["sword"]})
+        res, out = render_dict(d)
+        base, lay = load(out, "ly_sheet.png"), load(out, "ly_sword_sheet.png")
+        self.assertEqual(base.size, lay.size)
+        x = int(12 / 16 * base.size[0])
+        self.assertEqual(base.getpixel((x, base.size[1] // 2))[3], 0)
+        self.assertEqual(lay.getpixel((x, lay.size[1] // 2))[3], 255)
+
+    def test_nine_slice_meta(self):
+        d = spec(name="ns", scale=2, nine_slice=[3, 3, 3, 3], ui={"role": "panel"},
+                 parts=[{"id": "a", "shapes": [{"type": "bevel", "box": [0, 0, 16, 16], "fill": "e", "stroke": "0"}]}])
+        res, out = render_dict(d)
+        meta = read_json(out, "ns_sheet.json")["meta"]
+        self.assertEqual(meta["unity_border_LBRT"], [6, 6, 6, 6])
+        self.assertEqual(meta["godot_patch_margins"]["left"], 6)
+
+    def test_trace(self):
+        im = Image.new("RGBA", (20, 20), (0, 0, 0, 0))
+        for x in range(4, 16):
+            for y in range(4, 16):
+                im.putpixel((x, y), (200, 40, 40, 255))
+        for x in range(8, 12):
+            for y in range(8, 12):
+                im.putpixel((x, y), (0, 0, 0, 0))
+        nodes, _ = vftrace.trace_image(im, 2, (0, 0, 20, 20))
+        shapes = list(vc.walk_shapes(nodes))
+        self.assertTrue(shapes)
+        r = vc.rasterize(nodes, 20, 20, 20, 20)
+        self.assertEqual(r.getpixel((10, 10))[3], 0)      # the hole stays a hole
+        self.assertGreater(r.getpixel((5, 5))[3], 200)
+
+    def test_template_list(self):
+        names = vf.list_templates()
+        self.assertIn("humanoid", names)
+        self.assertIn("ui_button", names)
+
+
+class Examples(unittest.TestCase):
+    def test_every_example_renders_clean(self):
+        self.assertGreaterEqual(len(EXAMPLES), 20)
+        tmp = tempfile.mkdtemp()
+        for p in EXAMPLES:
+            name = os.path.splitext(os.path.basename(p))[0]
+            with self.subTest(example=name):
+                res = vf.render(p, os.path.join(tmp, name))
+                if name in LINT_EXPECTED:
+                    self.assertTrue(res["lint"], f"{name}: {LINT_EXPECTED[name]}")
+                else:
+                    self.assertEqual(res["lint"], [], f"{name} lint: {res['lint']}")
+                self.assertTrue(os.path.exists(os.path.join(tmp, name, f"{res['name']}_sheet.svg")))
+
+
+def golden_hashes():
+    out = {}
+    tmp = tempfile.mkdtemp()
+    for nm in GOLDEN_SPECS:
+        p = os.path.join(SKILL, "examples", nm + ".json")
+        d = os.path.join(tmp, nm)
+        vf.render(p, d)
+        name = vf.load_spec(p)["name"]
+        with open(os.path.join(d, f"{name}_sheet.svg"), "rb") as f:
+            out[f"{nm}.svg"] = sha(f.read())
+        im = load(d, f"{name}_sheet.png")
+        out[f"{nm}.png"] = sha(im.tobytes())
+    return out
+
+
+class Golden(unittest.TestCase):
+    def test_golden(self):
+        got = golden_hashes()
+        if os.environ.get("VF_UPDATE_GOLDEN"):
+            with open(GOLDEN, "w") as f:
+                json.dump(got, f, indent=2, sort_keys=True)
+                f.write("\n")
+        with open(GOLDEN) as f:
+            want = json.load(f)
+        self.assertEqual(got, want, "renders changed; if intended, run with VF_UPDATE_GOLDEN=1")
+
+
+if __name__ == "__main__":
+    unittest.main()

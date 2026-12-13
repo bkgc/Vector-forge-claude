@@ -1,0 +1,31 @@
+{
+  "name": "ui_button",
+  "size": [48, 16],
+  "scale": 6,
+  "export_scales": [3, 12],
+  "palette": {"$base": "sweetie16"},
+  "ui": {"role": "button", "reference_resolution": [1920, 1080]},
+  "nine_slice": [6, 5, 6, 6],
+  "drop_shadow": {"color": "0@0.45", "offset": [0, 1]},
+  "parts": [
+    {"id": "bg", "variants": [
+      {"shapes": [{"type": "bevel", "box": [1, 1, 47, 14.5], "radius": 3, "size": 1.4, "fill": "a", "stroke": "0", "width": 0.6}]},
+      {"shapes": [{"type": "bevel", "box": [1, 1, 47, 14.5], "radius": 3, "size": 1.4, "fill": "b", "stroke": "0", "width": 0.6}]},
+      {"shapes": [{"type": "bevel", "box": [1, 2, 47, 14.5], "radius": 3, "size": 1.2, "fill": "9", "inset": true, "stroke": "0", "width": 0.6}]},
+      {"shapes": [{"type": "bevel", "box": [1, 1, 47, 14.5], "radius": 3, "size": 1.4, "fill": "e", "stroke": "f", "width": 0.6}]}
+    ]},
+    {"id": "label", "variants": [
+      {"shapes": [{"type": "text", "text": "PLAY", "center": [24, 7.4], "size": 5.6, "fill": "c", "shadow": "8@0.8"}]},
+      {"shapes": [{"type": "text", "text": "PLAY", "center": [24, 7.4], "size": 5.6, "fill": "c", "shadow": "8@0.8"}]},
+      {"shapes": [{"type": "text", "text": "PLAY", "center": [24, 8.4], "size": 5.6, "fill": "d"}]},
+      {"shapes": [{"type": "text", "text": "PLAY", "center": [24, 7.4], "size": 5.6, "fill": "d"}]}
+    ]}
+  ],
+  "animations": {
+    "normal": {"frames": 1},
+    "hover": {"frames": 1, "tracks": {"bg": {"variant": 1}, "label": {"variant": 1}}},
+    "pressed": {"frames": 1, "tracks": {"bg": {"variant": 2}, "label": {"variant": 2}}},
+    "disabled": {"frames": 1, "tracks": {"bg": {"variant": 3}, "label": {"variant": 3}}},
+    "shine": {"frames": 8, "fps": 12, "sheen": {"color": "c", "width": 5, "opacity": 0.45}}
+  }
+}

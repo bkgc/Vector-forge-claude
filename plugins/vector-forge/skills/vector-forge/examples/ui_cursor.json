@@ -1,0 +1,18 @@
+{
+  "name": "ui_cursor",
+  "size": [14, 14],
+  "margin": 1,
+  "scale": 6,
+  "palette": {"$base": "sweetie16"},
+  "outline": {"color": "0", "width": 0.6},
+  "ui": {"role": "cursor"},
+  "unity": {"ppu": 14, "pivot": [0.1, 0.9]},
+  "parts": [
+    {"id": "arrow", "pivot": [2, 2],
+     "shapes": [{"type": "polygon", "points": [[1.5, 1.5], [12, 8], [7.4, 8.8], [10, 13], [8.4, 13.8], [5.8, 9.6], [2.6, 12.6]], "radius": 0.5, "fill": "c", "shade": {"dark": "d"}}]}
+  ],
+  "animations": {
+    "idle": {"frames": 4, "fps": 6, "tracks": {"arrow": {"x": {"keys": [[0, 0], [0.5, 0.8], [1, 0]], "ease": "smooth"}, "y": {"keys": [[0, 0], [0.5, 0.8], [1, 0]], "ease": "smooth"}}}},
+    "select": {"frames": 3, "fps": 12, "loop": false, "tracks": {"arrow": {"sx": [0.85, 1.1, 1], "sy": [0.85, 1.1, 1]}}}
+  }
+}

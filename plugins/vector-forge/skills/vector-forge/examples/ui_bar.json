@@ -1,0 +1,25 @@
+{
+  "name": "ui_bar",
+  "size": [64, 12],
+  "scale": 6,
+  "palette": {"$base": "sweetie16"},
+  "ui": {"role": "bar"},
+  "nine_slice": [7, 4, 4, 4],
+  "drop_shadow": {"color": "0@0.4", "offset": [0, 0.8]},
+  "parts": [
+    {"id": "frame", "shapes": [
+      {"type": "roundrect", "box": [1, 1.5, 63, 10.5], "radius": 4.5, "fill": "f", "stroke": "0", "width": 0.6},
+      {"type": "roundrect", "box": [6.5, 3.2, 61.4, 8.8], "radius": 2.8, "fill": "0"},
+      {"type": "circle", "center": [5, 6], "r": 4.2, "fill": "2", "stroke": "0", "width": 0.6, "shade": true},
+      {"type": "path", "d": "M5 8.4 C2.4 6.6 2.6 4.4 3.8 4 C4.6 3.8 5 4.4 5 4.8 C5 4.4 5.4 3.8 6.2 4 C7.4 4.4 7.6 6.6 5 8.4 Z", "fill": "c"}
+    ]},
+    {"id": "trail", "pivot": [6.8, 6], "shapes": [{"type": "roundrect", "box": [6.8, 3.6, 61, 8.4], "radius": 2.4, "fill": "4"}]},
+    {"id": "fill", "pivot": [6.8, 6], "shapes": [{"type": "roundrect", "box": [6.8, 3.6, 61, 8.4], "radius": 2.4, "fill": {"linear": [0, 3.6, 0, 8.4], "stops": [[0, "5"], [0.5, "6"], [1, "7"]]}, "gloss": {"opacity": 0.35, "dir": "t", "size": 0.3}}]}
+  ],
+  "animations": {
+    "frame": {"frames": 1, "tracks": {"trail": {"visible": 0}, "fill": {"visible": 0}}},
+    "demo_damage": {"frames": 10, "fps": 12, "loop": false,
+      "tracks": {"fill": {"sx": [1, 0.6, 0.6, 0.6, 0.6, 0.6, 0.6, 0.6, 0.6, 0.6]},
+                 "trail": {"sx": [1, 1, 1, 0.95, 0.88, 0.8, 0.72, 0.66, 0.62, 0.6], "opacity": [1, 1, 1, 1, 1, 1, 1, 1, 1, 0]}}}
+  }
+}

@@ -1,0 +1,30 @@
+{
+  "name": "ui_icons",
+  "size": [16, 16],
+  "scale": 8,
+  "export_scales": [4, 16],
+  "palette": {"$base": "sweetie16"},
+  "outline": {"color": "0", "width": 0.6},
+  "ui": {"role": "icon"},
+  "parts": [
+    {"id": "icon", "variants": [
+      {"shapes": [{"type": "path", "d": "M8 14 C2 10 1 6.6 2.4 4.2 C3.8 1.8 6.8 2.2 8 4.6 C9.2 2.2 12.2 1.8 13.6 4.2 C15 6.6 14 10 8 14 Z", "fill": "2", "shade": {"light": "3", "dark": "1"}, "gloss": {"opacity": 0.55, "size": 0.25}}]},
+      {"shapes": [{"type": "circle", "center": [8, 8], "r": 6.2, "fill": "4", "shade": {"light": "#fff1b0", "dark": "3"}},
+                  {"type": "circle", "center": [8, 8], "r": 4.2, "stroke": "3", "width": 0.7, "outline": false},
+                  {"type": "text", "text": "$", "center": [8, 8], "size": 5, "fill": "3", "weight": 0.9}]},
+      {"shapes": [{"type": "star", "center": [8, 8], "r": 6.8, "inner": 5, "points": 8, "round": 0.3, "fill": "d", "shade": {"light": "c", "dark": "e"}},
+                  {"type": "circle", "center": [8, 8], "r": 2.2, "fill": "f"}]},
+      {"shapes": [{"type": "polygon", "points": [[4.5, 2.5], [13.5, 8], [4.5, 13.5]], "radius": 1.4, "fill": "6", "shade": {"light": "5", "dark": "7"}}]},
+      {"shapes": [{"type": "roundrect", "box": [3.5, 2.5, 6.8, 13.5], "radius": 1, "fill": "a", "shade": true},
+                  {"type": "roundrect", "box": [9.2, 2.5, 12.5, 13.5], "radius": 1, "fill": "a", "shade": true}]},
+      {"shapes": [{"type": "polygon", "points": [[2, 6], [5, 6], [9, 2.5], [9, 13.5], [5, 10], [2, 10]], "radius": 0.6, "fill": "d", "shade": {"light": "c"}},
+                  {"type": "arc", "center": [9, 8], "r": 3, "start": -50, "end": 50, "width": 1.1, "fill": "c"},
+                  {"type": "arc", "center": [9, 8], "r": 5.4, "start": -50, "end": 50, "width": 1.1, "fill": "c"}]}
+    ]}
+  ],
+  "animations": {
+    "heart": {"frames": 1}, "coin": {"frames": 1, "tracks": {"icon": {"variant": 1}}},
+    "settings": {"frames": 1, "tracks": {"icon": {"variant": 2}}}, "play": {"frames": 1, "tracks": {"icon": {"variant": 3}}},
+    "pause": {"frames": 1, "tracks": {"icon": {"variant": 4}}}, "sound": {"frames": 1, "tracks": {"icon": {"variant": 5}}}
+  }
+}

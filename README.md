@@ -1,5 +1,111 @@
 # VectorForge for Claude Code
 
-Vector game art made by Claude: sprites, animations, game UI and VFX as SVG, plus PNG spritesheets at any resolution, with a Unity importer. The vector sibling of [SpriteForge](https://github.com/bkgc/SpriteForge-Claude).
+**Vector game art made by Claude: sprites, animations, game UI and VFX as SVG, plus PNG spritesheets at any resolution, imported into Unity automatically.**
 
-The plugin arrives through pull requests; see the open PRs.
+*[Español más abajo](#español).*
+
+VectorForge is a [Claude Code](https://claude.com/claude-code) plugin and the vector sibling of [SpriteForge](https://github.com/bkgc/SpriteForge-Claude). Describe what you need (*"a slime enemy with idle, hop and death"*, *"a button with hover and pressed states and six icons"*) and Claude designs it as a small JSON spec of curves and gradients, renders it, looks at the result and refines it. Everything runs locally with Python + Pillow: no accounts, no API keys, no credits.
+
+![Hero attack](samples/humanoid_attack.gif) ![Hero run](samples/humanoid_run.gif) ![Robot walk](samples/robot_walk.gif) ![Slime hop](samples/slime_hop.gif) ![Top-down walk](samples/topdown_hero_walk_down.gif) ![Isometric cast](samples/iso_mage_cast_front.gif)
+
+![Potion](samples/potion_idle.gif) ![Gem spin](samples/gem_spin.gif) ![Button sheen](samples/ui_button_shine.gif)
+
+![Colour variants, hit flash and silhouette](samples/variants.png)
+
+![UI: button states, icon set, banner with vector text, 9-slice panel, bar and cursor](samples/ui_overview.png)
+
+![VFX: explosion, smoke, fire, slash, hit spark and dust](samples/vfx_overview.png)
+
+The two animated SVGs in [`samples/`](samples) ([hero attack](samples/humanoid_attack.svg), [slime hop](samples/slime_hop.svg)) play in any browser.
+
+## Why vector
+
+- **One master, any size.** The spec is drawn once in design units. VectorForge writes it as SVG and rasterises it with its own anti-aliased renderer at whatever size the game needs (`scale`, plus `export_scales` for extra sizes). A 4K export is drawn from the curves, not upscaled.
+- **Smooth, modern look.** Curves, gradients, gloss highlights, soft shadows and smooth outlines, with sub-unit motion and easing in the animations.
+- **Engine friendly.** PNG sheets work everywhere; the per-frame SVGs go to Unity's Vector Graphics package, Godot (native SVG import), Figma, Inkscape and the web.
+
+## Features
+
+- **Characters with full rigs**: parts with pivots and parents, rotation and squash & stretch, eased keyframes, per-frame timing (holds), follow-through delays, smear frames, and derived animations (`flip_x`, `reverse`, `pingpong`). Templates for a side-view humanoid (idle, walk, run, jump, attack, hurt, death), a jointed robot, a 4-direction top-down hero and an isometric mage.
+- **Shapes made for game art**: rounded rects, capsules (limbs), smooth polygons, SVG paths, stars, rings, arcs, sectors, organic blobs, smears, waves, bevels and gradients; linear, radial and ramp fills; `shade` (lit-to-shadow gradient from one light direction) and `gloss`.
+- **Variants for games**: recolours that re-render the shading with swapped palette keys (enemy tiers, teams), white hit-flash, silhouettes and outline-only sheets, frame-aligned with the base sheet; equipment and shadow `layers` as synced sheets.
+- **Game UI**: bevel buttons with normal / hover / pressed / disabled states and a sheen, 9-slice panels and bars with a damage trail, icon sets, an animated cursor, banners with a built-in vector font (upper and lower case, Spanish accents `¡ ¿ á é ñ`), drop shadows. Lint checks states, contrast and transition timing.
+- **VFX that follow the craft**: explosions, fire loops, slashes, hits and dust from organic blobs, white-hot cores that cool down a ramp, erosion from the inside out, rings that open the centre, ballistic particles (dots, streaks, stars) and fast-in / slow-out timing.
+- **Picture tracing**: `vectorize` turns a PNG (yours or AI-generated) into editable vector shapes with holes kept, ready to split into parts and animate.
+- **Quality rules built in**: Claude follows a checklist (silhouette, limited hue-shifted palette, one light, one outline rule, anticipation by role, holds, squash & stretch with constant volume, follow-through, margin and fixed baseline), and `lint` measures what can be measured on every render, including genre checks for platformer, top-down, isometric, brawler and mobile characters.
+- **Unity importer**: drop the output into `Assets/` and get sliced sprites (Bilinear, no compression), pivots, 9-slice borders, PPU, AnimationClips and an Animator Controller automatically, plus additive VFX prefabs, a Canvas Scaler setup, sorting layers, equipment layers and clips built from the SVG frames with Vector Graphics.
+- **Self-review**: every render also writes a preview that Claude inspects before handing the art over.
+
+## Install
+
+```
+/plugin marketplace add bkgc/Vector-forge-claude
+/plugin install vector-forge@vector-forge-marketplace
+```
+
+Python 3 with Pillow is needed (`python -m pip install pillow`).
+
+## Use
+
+Ask Claude in plain words, or use the command:
+
+```
+/vector a slime enemy, side view, with idle, hop, hurt and death, plus a fire variant and a hit flash
+```
+
+Claude writes a spec, renders it, reviews the preview and lists the files. You can also run the renderer yourself:
+
+```
+python plugins/vector-forge/skills/vector-forge/scripts/vectorforge.py render art/slime.json --out art/slime
+python .../vectorforge.py template --list            # starting points
+python .../vectorforge.py vectorize ref.png art/ref.json --colors 8
+python .../vectorforge.py install-unity ~/MyGame      # copies the Unity importer into Assets/VectorForge
+```
+
+Each render writes `<name>_sheet.png/.json/.svg`, a self-playing `<name>_<anim>.svg` per animation, `svg/<name>_<anim>_<i>.svg` per frame, a PNG per single-frame state, GIF previews, variant and layer sheets, `x<N>/` extra sizes and `<name>_preview.png`. The spec format is in [`spec-format.md`](plugins/vector-forge/skills/vector-forge/references/spec-format.md) and the examples in [`examples/`](plugins/vector-forge/skills/vector-forge/examples).
+
+## Unity
+
+1. `vectorforge.py install-unity <project>` copies `Editor/`, `Runtime/` and `Shaders/` into `Assets/VectorForge/`.
+2. Copy a render folder into `Assets/`. Sheets are sliced and animated on import; *Tools → VectorForge → Reimport VectorForge Assets* redoes it.
+3. For true vector sprites, install **Vector Graphics** (`com.unity.vectorgraphics`) and run *Tools → VectorForge → Build Clips From SVG Frames* on a `*_sheet.json`.
+4. UI: *Tools → VectorForge → UI → Setup Canvas Scaler* and *Create Sprite Atlas From Selected Folder*. VFX: additive prefabs and *Create Spark Particles From Selected Sprite*.
+
+## Godot
+
+Import the `svg/` frames (set the import *Scale*) or the PNG sheet; the sheet JSON carries `godot_patch_margins` for NinePatchRect.
+
+## Development
+
+```
+python -m pip install -r requirements-dev.txt
+python tests/test_vectorforge.py -v
+VF_UPDATE_GOLDEN=1 python tests/test_vectorforge.py   # after an intended visual change
+```
+
+CI validates the manifests, runs the tests (with golden hashes made with the pinned Pillow) and renders every example.
+
+## License
+
+MIT, see [LICENSE](LICENSE).
+
+---
+
+## Español
+
+**Arte vectorial para juegos hecho por Claude: sprites, animaciones, UI y efectos en SVG, más spritesheets PNG a cualquier resolución, con importación automática a Unity.**
+
+VectorForge es un plugin de [Claude Code](https://claude.com/claude-code), el hermano vectorial de [SpriteForge](https://github.com/bkgc/SpriteForge-Claude). Describe lo que necesitas (*"un slime enemigo con idle, salto y muerte"*, *"un botón con estados hover y pressed y seis iconos"*) y Claude lo diseña como un spec JSON de curvas y degradados, lo renderiza, revisa el resultado y lo mejora. Todo corre en tu máquina con Python + Pillow: sin cuentas, sin API keys, sin créditos.
+
+**Por qué vectorial**: se dibuja una sola vez y se exporta a cualquier tamaño (un PNG 4K se dibuja desde las curvas, no se agranda); tiene un acabado suave y moderno (curvas, degradados, brillos, contornos suaves y animación con easing); y sirve en cualquier motor (PNG en todos, SVG por frame para Vector Graphics de Unity, Godot, Figma, Inkscape y la web).
+
+**Qué incluye**: personajes con rig completo (humanoide lateral, robot, héroe top-down de 4 direcciones, mago isométrico), variantes de color, destello de golpe y siluetas, capas de equipo, UI (botones con estados, paneles 9-slice, barras con estela de daño, iconos, cursor, banners con fuente vectorial con acentos), efectos (explosión, fuego en bucle, corte, impacto, polvo, partículas), vectorización de imágenes, reglas de calidad con `lint` y un importador de Unity que corta los sprites y crea los clips y el Animator.
+
+**Instalar**:
+
+```
+/plugin marketplace add bkgc/Vector-forge-claude
+/plugin install vector-forge@vector-forge-marketplace
+```
+
+**Usar**: pídeselo a Claude con tus palabras o con `/vector <qué dibujar>`. Para Unity, ejecuta `vectorforge.py install-unity <proyecto>` y copia la carpeta generada dentro de `Assets/`.

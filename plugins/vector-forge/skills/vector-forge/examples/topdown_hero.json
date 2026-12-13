@@ -1,0 +1,39 @@
+{
+  "name": "topdown_hero",
+  "size": [16, 16],
+  "margin": [2, 2, 2, 1],
+  "scale": 12,
+  "palette": {"$base": "sweetie16", "s": "#f2c6a0", "h": "#5d275d"},
+  "outline": {"color": "0", "width": 0.4},
+  "character": {"genre": "topdown", "role": "player"},
+  "unity": {"ppu": 16, "pivot": [0.5, 0.1]},
+  "parts": [
+    {"id": "shadow", "outline": false, "shapes": [{"type": "ellipse", "box": [3.5, 13.6, 12.5, 16], "fill": "0@0.3"}]},
+    {"id": "leg_l", "pivot": [6.4, 11], "shapes": [{"type": "roundrect", "box": [5.2, 10.6, 7.6, 15], "radius": 1, "fill": "f"}]},
+    {"id": "leg_r", "pivot": [9.6, 11], "shapes": [{"type": "roundrect", "box": [8.4, 10.6, 10.8, 15], "radius": 1, "fill": "f"}]},
+    {"id": "body", "pivot": [8, 14],
+     "variants": [
+       {"shapes": [
+         {"type": "roundrect", "box": [4.2, 7, 11.8, 12.4], "radius": 2, "fill": "9", "shade": true},
+         {"type": "circle", "center": [8, 5.4], "r": 4.4, "fill": "s", "shade": {"amount": 0.15}},
+         {"type": "path", "d": "M3.6 5.2 C3.4 1.8 5.6 0.6 8 0.6 C10.4 0.6 12.6 1.8 12.4 5.2 C10.6 3.8 9 3.4 8 4.2 C7 3.4 5.4 3.8 3.6 5.2 Z", "fill": "h", "shade": true},
+         {"type": "ellipse", "box": [5.6, 5.4, 6.8, 7], "fill": "0", "outline": false},
+         {"type": "ellipse", "box": [9.2, 5.4, 10.4, 7], "fill": "0", "outline": false}]},
+       {"shapes": [
+         {"type": "roundrect", "box": [4.2, 7, 11.8, 12.4], "radius": 2, "fill": "9", "shade": true},
+         {"type": "circle", "center": [8, 5.4], "r": 4.4, "fill": "h", "shade": true}]},
+       {"shapes": [
+         {"type": "roundrect", "box": [5, 7, 11, 12.4], "radius": 2, "fill": "9", "shade": true},
+         {"type": "circle", "center": [8, 5.4], "r": 4.4, "fill": "s", "shade": {"amount": 0.15}},
+         {"type": "path", "d": "M3.6 6 C3.4 1.8 5.6 0.6 8 0.6 C10.6 0.6 12.4 2 12.4 4.4 C11 3.8 10 4 9.4 4.6 C8.4 4 7 4.6 6.8 6 C6 5.6 4.6 5.6 3.6 6 Z", "fill": "h", "shade": true},
+         {"type": "ellipse", "box": [9.8, 5.4, 11, 7], "fill": "0", "outline": false}]}
+     ]}
+  ],
+  "animations": {
+    "idle_down": {"frames": 1, "fps": 1},
+    "walk_down": {"frames": 4, "fps": 8, "tracks": {"leg_l": {"y": [0, -1, 0, 0]}, "leg_r": {"y": [0, 0, 0, -1]}, "body": {"y": [0, -0.5, 0, -0.5]}}},
+    "walk_up": {"frames": 4, "fps": 8, "tracks": {"body": {"variant": 1, "y": [0, -0.5, 0, -0.5]}, "leg_l": {"y": [0, -1, 0, 0]}, "leg_r": {"y": [0, 0, 0, -1]}}},
+    "walk_right": {"frames": 4, "fps": 8, "tracks": {"body": {"variant": 2, "y": [0, -0.5, 0, -0.5]}, "leg_l": {"x": [0, 1, 0, -1]}, "leg_r": {"x": [0, -1, 0, 1]}}},
+    "walk_left": {"from": "walk_right", "flip_x": true}
+  }
+}

@@ -1,0 +1,160 @@
+{
+ "name": "vfx_slash",
+ "size": [
+  48,
+  32
+ ],
+ "margin": [
+  2,
+  2,
+  2,
+  2
+ ],
+ "scale": 6,
+ "palette": {
+  "$base": "sweetie16"
+ },
+ "vfx": {
+  "blend": "additive",
+  "energy": true,
+  "impact": true
+ },
+ "unity": {
+  "ppu": 32,
+  "pivot": [
+   0.3,
+   0.5
+  ]
+ },
+ "parts": [
+  {
+   "id": "arc",
+   "pivot": [
+    24,
+    30
+   ],
+   "erode_seed": 2,
+   "erode_grain": 2.5,
+   "shapes": [
+    {
+     "type": "smear",
+     "center": [
+      24,
+      30
+     ],
+     "r": 22,
+     "inner": 16.05,
+     "start": 200,
+     "end": 340,
+     "fill": "a"
+    },
+    {
+     "type": "smear",
+     "center": [
+      24,
+      30
+     ],
+     "r": 22,
+     "inner": 19.45,
+     "start": 240,
+     "end": 340,
+     "fill": "b"
+    },
+    {
+     "type": "smear",
+     "center": [
+      24,
+      30
+     ],
+     "r": 22,
+     "inner": 20.98,
+     "start": 270,
+     "end": 340,
+     "fill": "#ffffff"
+    }
+   ]
+  },
+  {
+   "id": "sparks",
+   "shapes": [],
+   "particles": {
+    "origin": [
+     44,
+     22
+    ],
+    "count": 7,
+    "angle": [
+     -60,
+     40
+    ],
+    "speed": [
+     1.8,
+     3
+    ],
+    "life": [
+     2,
+     4
+    ],
+    "start": [
+     1,
+     2
+    ],
+    "gravity": 0.15,
+    "size": [
+     0.6,
+     1.0
+    ],
+    "colors": [
+     "#ffffff",
+     "b",
+     "a"
+    ],
+    "shape": "star",
+    "seed": 6
+   }
+  }
+ ],
+ "animations": {
+  "slash": {
+   "frames": 6,
+   "fps": 16,
+   "loop": false,
+   "durations": [
+    30,
+    40,
+    60,
+    70,
+    80,
+    90
+   ],
+   "tracks": {
+    "arc": {
+     "rot": [
+      -35,
+      0,
+      6,
+      8,
+      9,
+      10
+     ],
+     "sx": [
+      0.9,
+      1,
+      1.02,
+      1.03,
+      1.04,
+      1.05
+     ],
+     "erode": [
+      0,
+      0,
+      0.15,
+      0.45,
+      0.75,
+      1
+     ]
+    }
+   }
+  }
+ }
+}

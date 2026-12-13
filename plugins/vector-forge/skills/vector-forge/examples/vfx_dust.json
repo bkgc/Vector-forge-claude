@@ -1,0 +1,233 @@
+{
+ "name": "vfx_dust",
+ "size": [
+  32,
+  16
+ ],
+ "margin": [
+  2,
+  2,
+  2,
+  0
+ ],
+ "scale": 8,
+ "palette": {
+  "$base": "sweetie16",
+  "dust": "#d8cbb0",
+  "dust2": "#a8987c"
+ },
+ "vfx": {
+  "blend": "normal",
+  "layer": "back",
+  "impact": true
+ },
+ "unity": {
+  "ppu": 32,
+  "pivot": [
+   0.5,
+   0.05
+  ]
+ },
+ "parts": [
+  {
+   "id": "puff1",
+   "pivot": [
+    16,
+    14
+   ],
+   "erode_seed": 1,
+   "erode_grain": 1.6,
+   "shapes": [
+    {
+     "type": "blob",
+     "center": [
+      16,
+      11
+     ],
+     "r": 4,
+     "seed": 2,
+     "fill": "dust",
+     "shade": {
+      "dir": "t",
+      "dark": "dust2"
+     },
+     "jitter": 0.12,
+     "lobes": 6
+    }
+   ]
+  },
+  {
+   "id": "puff2",
+   "pivot": [
+    16,
+    14
+   ],
+   "erode_seed": 2,
+   "erode_grain": 1.4,
+   "shapes": [
+    {
+     "type": "blob",
+     "center": [
+      10,
+      12
+     ],
+     "r": 3,
+     "seed": 4,
+     "fill": "dust",
+     "shade": {
+      "dir": "t",
+      "dark": "dust2"
+     },
+     "jitter": 0.12,
+     "lobes": 6
+    }
+   ]
+  },
+  {
+   "id": "puff3",
+   "pivot": [
+    16,
+    14
+   ],
+   "erode_seed": 3,
+   "erode_grain": 1.4,
+   "shapes": [
+    {
+     "type": "blob",
+     "center": [
+      22,
+      12
+     ],
+     "r": 3,
+     "seed": 6,
+     "fill": "dust",
+     "shade": {
+      "dir": "t",
+      "dark": "dust2"
+     },
+     "jitter": 0.12,
+     "lobes": 6
+    }
+   ]
+  }
+ ],
+ "animations": {
+  "puff": {
+   "frames": 6,
+   "fps": 12,
+   "loop": false,
+   "durations": [
+    50,
+    60,
+    70,
+    80,
+    90,
+    100
+   ],
+   "tracks": {
+    "puff1": {
+     "sx": [
+      0.7,
+      1,
+      1.15,
+      1.25,
+      1.3,
+      1.32
+     ],
+     "sy": [
+      0.7,
+      1,
+      1.15,
+      1.25,
+      1.3,
+      1.32
+     ],
+     "y": [
+      0,
+      -0.5,
+      -1,
+      -1.5,
+      -2,
+      -2.4
+     ],
+     "erode": [
+      0,
+      0,
+      0.2,
+      0.45,
+      0.75,
+      1
+     ]
+    },
+    "puff2": {
+     "x": [
+      0,
+      -2,
+      -3.5,
+      -4.5,
+      -5.2,
+      -5.6
+     ],
+     "sx": [
+      0.7,
+      1,
+      1.1,
+      1.15,
+      1.2,
+      1.2
+     ],
+     "sy": [
+      0.7,
+      1,
+      1.1,
+      1.15,
+      1.2,
+      1.2
+     ],
+     "erode": [
+      0,
+      0,
+      0.25,
+      0.5,
+      0.8,
+      1
+     ]
+    },
+    "puff3": {
+     "x": [
+      0,
+      2,
+      3.5,
+      4.5,
+      5.2,
+      5.6
+     ],
+     "sx": [
+      0.7,
+      1,
+      1.1,
+      1.15,
+      1.2,
+      1.2
+     ],
+     "sy": [
+      0.7,
+      1,
+      1.1,
+      1.15,
+      1.2,
+      1.2
+     ],
+     "erode": [
+      0,
+      0,
+      0.25,
+      0.5,
+      0.8,
+      1
+     ]
+    }
+   }
+  }
+ }
+}

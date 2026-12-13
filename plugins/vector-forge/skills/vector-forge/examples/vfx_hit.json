@@ -1,0 +1,19 @@
+{
+  "name": "vfx_hit",
+  "size": [32, 32],
+  "scale": 8,
+  "palette": {"$base": "sweetie16"},
+  "vfx": {"blend": "additive", "energy": true, "impact": true},
+  "unity": {"ppu": 32, "pivot": [0.5, 0.5]},
+  "parts": [
+    {"id": "flash", "pivot": [16, 16], "shapes": [{"type": "star", "center": [16, 16], "r": 13, "inner": 4, "points": 8, "rot": -90, "fill": "4"},
+                                                   {"type": "star", "center": [16, 16], "r": 9, "inner": 3, "points": 4, "rot": -45, "fill": "#ffffff"}]},
+    {"id": "ring", "pivot": [16, 16], "shapes": [{"type": "ring", "center": [16, 16], "r": 8, "inner": 6.6, "fill": "c"}]},
+    {"id": "sparks", "shapes": [], "particles": {"origin": [16, 16], "count": 9, "speed": [2, 3.4], "life": [3, 5], "gravity": 0.12, "drag": 0.15, "size": [0.8, 1.2], "colors": ["#ffffff", "4", "3"], "shape": "streak", "seed": 21}}
+  ],
+  "animations": {
+    "hit": {"frames": 6, "fps": 16, "loop": false, "durations": [40, 40, 60, 70, 80, 90],
+      "tracks": {"flash": {"sx": [1.1, 0.8, 0.45, 0.15, 0, 0], "sy": [1.1, 0.8, 0.45, 0.15, 0, 0], "rot": [0, 8, 14, 18, 20, 20]},
+                 "ring": {"sx": [0.6, 1.1, 1.5, 1.8, 1.95, 2], "sy": [0.6, 1.1, 1.5, 1.8, 1.95, 2], "opacity": [1, 1, 0.75, 0.45, 0.2, 0]}}}
+  }
+}

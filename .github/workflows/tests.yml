@@ -1,0 +1,24 @@
+name: Tests
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install -r requirements-dev.txt
+      - name: Validate plugin manifests
+        run: |
+          python -c "import json; json.load(open('.claude-plugin/marketplace.json')); json.load(open('plugins/vector-forge/.claude-plugin/plugin.json')); print('manifests ok')"
+      - name: Unit tests + golden files
+        run: python tests/test_vectorforge.py -v
+      - name: Render every example through the CLI
+        run: |
+          python plugins/vector-forge/skills/vector-forge/scripts/vectorforge.py render \
+            "plugins/vector-forge/skills/vector-forge/examples/*.json" --out "$RUNNER_TEMP/out"
