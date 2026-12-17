@@ -21,7 +21,7 @@ NEEDED = ["bg_sky", "bg_clouds", "bg_mountains", "bg_forest_far", "bg_forest_nea
           "actor_side_party", "actor_animals", "actor_mushroom", "actor_topdown_hero",
           "kit_knight", "kit_archer", "kit_wizard", "kit_farmer", "kit_goblin",
           "kit_skeleton", "kit_custom", "kit_slime", "kit_bat", "kit_ghost",
-          "uikit_scifi", "magic_spells", "ui_banner", "ui_bar", "ui_cursor",
+          "uikit_scifi", "cards_arena", "magic_spells", "ui_banner", "ui_bar", "ui_cursor",
           "vfx_dust", "vfx_hit", "imported_orb"]
 
 
@@ -165,6 +165,7 @@ def build(src):
     row([j("kit_" + k, "kit_%s_idle.gif" % k) for k in kits], "kit_lineup.gif")
     # UI, effects and import
     save_png(Image.open(j("uikit_scifi", "scifi_ui_preview.png")), "scifi_ui.png", 560)
+    save_png(Image.open(j("cards_arena", "cards_arena_preview.png")), "cards_kit.png", 420)
     copy_gif(j("ui_banner", "ui_banner_pulse.gif"), "banner_pulse.gif", 360)
     copy_gif(j("ui_bar", "ui_bar_demo_damage.gif"), "bar_damage.gif")
     row([j("ui_cursor", "ui_cursor_idle.gif"), j("ui_cursor", "ui_cursor_select.gif")],

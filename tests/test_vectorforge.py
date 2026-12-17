@@ -1180,6 +1180,84 @@ class Mobile(unittest.TestCase):
             self.assertEqual(m["unity"]["compression"], "auto")
 
 
+class Cards(unittest.TestCase):
+    """Card-battle kit: rarity frames, cost drops, sample cards and states, elixir bar, hand VFX."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = tempfile.mkdtemp()
+        cls.res = vf.render(os.path.join(SKILL, "examples", "cards_arena.json"), os.path.join(cls.tmp, "out"))
+        cls.doc = read_json(cls.res["atlas"][:-4] + ".json")
+        cls.sprites = {sp["name"][len("cards_arena_"):]: sp for sp in cls.doc["sprites"]}
+
+    @classmethod
+    def tearDownClass(cls):
+        import shutil
+        shutil.rmtree(cls.tmp)
+
+    def test_pieces(self):
+        names = set(self.sprites)
+        for r in ("common", "rare", "epic", "legendary"):
+            self.assertIn(f"frame_{r}", names)
+            self.assertIn(f"banner_{r}", names)
+        for n in range(11):
+            self.assertIn(f"cost_{n}", names)
+        for n in ("card_back", "selected", "disabled", "cooldown", "card_knight", "card_knight_disabled",
+                  "card_dragon", "elixir_bar_frame", "elixir_segment", "elixir_bar_0", "elixir_bar_10"):
+            self.assertIn(n, names)
+        meta = self.doc["meta"]
+        self.assertEqual(meta["kind"], "card_kit")
+        self.assertEqual(meta["role"], "ui")
+        self.assertTrue(self.res["svg"].endswith(".svg"))
+        self.assertEqual(self.sprites["card_witch"]["cost"], 5)
+        self.assertEqual(len(self.sprites["elixir_bar_frame"]["slots"]), 10)
+        win = self.sprites["frame_rare"]["window"]
+        self.assertTrue(win[2] > 80 and win[3] > 80, win)
+        self.assertEqual(self.res["lint"], [])
+
+    def test_disabled_is_grey(self):
+        im = load(self.res["atlas"])
+        sp = self.sprites["card_archers_disabled"]
+        crop = im.crop((sp["x"], sp["y"], sp["x"] + sp["w"], sp["y"] + sp["h"]))
+        sat = [max(p[:3]) - min(p[:3]) for p in crop.getdata() if p[3] > 200]
+        self.assertLess(max(sat), 12)
+
+    def test_sheets(self):
+        names = {os.path.basename(p) for p in self.res["sheets"]}
+        for n in ("tap_ripple", "deploy_puff", "legendary_shimmer", "selected_pulse", "cooldown",
+                  "elixir_segment_fill", "elixir_full"):
+            self.assertIn(f"cards_arena_{n}_sheet.png", names)
+        meta = read_json(self.res["out_dir"], "cards_arena_deploy_puff_sheet.json")["meta"]
+        self.assertEqual(meta["vfx"]["layer"], "front")
+        self.assertNotIn("animator", meta)
+
+    def test_validation(self):
+        for bad, word in (({"wat": 1}, "unknown key"), ({"size": [60, 40]}, "taller"),
+                          ({"cards": [{"name": "X", "cost": 12}]}, "0..10"),
+                          ({"rarities": ["mythic"]}, "rarities")):
+            with self.assertRaises(vf.SpecError) as e:
+                vf.GENERATOR_BLOCKS["cards"][0]({"name": "c", "cards": bad})
+            self.assertIn(word, str(e.exception))
+
+    def test_portrait_and_long_name(self):
+        tmp = tempfile.mkdtemp()
+        im = Image.new("RGBA", (12, 12), (0, 0, 0, 0))
+        for x in range(2, 10):
+            for y in range(2, 12):
+                im.putpixel((x, y), (200, 40, 40, 255))
+        im.save(os.path.join(tmp, "hero.png"))
+        p = os.path.join(tmp, "c.json")
+        with open(p, "w", encoding="utf-8") as f:
+            json.dump({"name": "c", "style": False, "cards": {"cards": [
+                {"name": "Hero", "cost": 1, "portrait": "hero.png"},
+                {"name": "Very long name for a card", "cost": 2}], "vfx": False, "elixir": False}}, f)
+        res = vf.render(p, os.path.join(tmp, "out"))
+        self.assertTrue(any("wider than the banner" in w for w in res["lint"]), res["lint"])
+        card = load(res["out_dir"], "pieces", "c_card_hero.png")
+        reds = sum(1 for px in card.getdata() if px[3] > 200 and px[0] > 150 and px[1] < 90 and px[2] < 90)
+        self.assertGreater(reds, 400)
+
+
 class Gallery(unittest.TestCase):
     def test_readme_gallery_is_complete(self):
         import re

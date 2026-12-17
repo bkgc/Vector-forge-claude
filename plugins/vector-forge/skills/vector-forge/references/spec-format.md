@@ -371,6 +371,31 @@ Outputs:
 - `<name>_toggle_<material>_sheet` (`turn_on`, `turn_off`), `<name>_frame_<color>_<size>_sheet` (`pulse`, looping) and `<name>_spinner_<style>_<color>_sheet` (`spin`, looping), each with an animated SVG and a GIF in `gifs/`.
 - `<name>_preview.png`: the atlas, stretched 9-slice tests and the animation frames.
 
+## Cards (`cards`)
+
+A card-battle hand (Clash Royale style) from one spec, drawn in vectors: card frames per rarity, cost drops, sample cards with their states, an elixir bar and the effects around a hand. No `size` or `parts` at the top level; the palette defaults to `forge`. Top-level keys: `name`, `cards`, `palette`, `scale` (1–8, default 4: pixels per unit in the PNGs), `export_scales`, `description`, `unity`, `style`, `target`.
+
+```jsonc
+{"name": "cards_arena", "cards": {
+  "size": [40, 52],                                    // card w 32..96, h 40..128, taller than wide (units)
+  "rarities": ["common", "rare", "epic", "legendary"], // frames and banners to draw
+  "cards": [{"name": "Knight", "cost": 3, "rarity": "common", "portrait": "art/knight.png"}],
+  "elixir": {"segments": 10, "segment_width": 10},    // or false
+  "elixir_color": "#c43c9a", "outline": "ink", "portrait_bg": "s0",
+  "back": true, "states": true, "vfx": true,
+  "reference_resolution": [270, 480], "columns": 256
+}}
+```
+
+Names use the vector font (accents included); lint warns when a name is wider than the banner after shrinking. `portrait` is a PNG relative to the spec, traced into vector shapes and fitted to the bottom of the window; cards without one get a placeholder figure in their rarity colour. The legendary frame carries a diagonal multicolour sheen.
+
+Outputs:
+
+- `<name>_atlas.png` + `.json` (`meta.kind` `card_kit`, `meta.role` `ui`, `unity.ppu` 100, `meta.card` with the size and the window and banner boxes as [x0, y0, x1, y1] in atlas pixels): `frame_<rarity>` (with `window` [x, y, w, h] in units for your own portraits), `banner_<rarity>`, `cost_drop` and `cost_0`...`cost_10`, `card_back`, the overlays `selected` (3 units larger on each side), `disabled` and `cooldown`, every sample card as `card_<name>` and `card_<name>_disabled` (grey), and the elixir bar: `elixir_bar_frame` (with the `slots` x positions and `slot_y`), `elixir_segment`, `elixir_bar_0`...`elixir_bar_<segments>` and `elixir_drop`.
+- `<name>_atlas.svg` and `svg/<name>_<piece>.svg`: the vectors. `pieces/<name>_<piece>.png`: one PNG per piece. `x<N>/` for each `export_scales` entry.
+- Sheets, each with an animated SVG and a GIF: `selected_pulse` (looping glow), `cooldown` (clock wipe from covered to clear), `elixir_segment_fill` (one segment filling), `elixir_full` (shine on the full bar), `tap_ripple` (screen tap, UI), `deploy_puff` (ground dust where a card lands, world PPU from the spec or game style, pivot at the ground) and `legendary_shimmer` (looping shine over the legendary frame).
+- `<name>_preview.png`: the atlas and a hand showing normal, selected, disabled and cooldown cards over a partly filled bar.
+
 ## Magic (`magic`)
 
 Spell effects drawn once and coloured per element, in vectors. No `size` or `parts` at the top level. Top-level keys: `name`, `magic`, `palette`, `scale` (1–8, default 2: pixels per unit in the PNGs), `export_scales`, `description`.
