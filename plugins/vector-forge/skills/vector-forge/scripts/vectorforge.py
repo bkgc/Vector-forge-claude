@@ -40,6 +40,7 @@ from PIL import Image, ImageDraw
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import vfcore as vc  # noqa: E402
 import vffont  # noqa: E402
+import vfgame  # noqa: E402  game pipeline metadata (Animator layout, gameplay events, hitboxes)
 from vfcore import SpecError  # noqa: E402
 
 VERSION = "0.1.0"
@@ -1056,6 +1057,8 @@ def build_variants(spec, pal, frames_by_anim, anims=None, skip=None):
 
 def write_sheet(prefix, raster, anims, out_dir, PW, PH, meta_extra):
     """raster: {anim: [Image]}; writes <prefix>_sheet.png/.json and one PNG per single-frame animation."""
+    meta_extra = dict(meta_extra)
+    spec_events = meta_extra.pop("_spec_events", None)
     cols = max(len(f) for f in raster.values())
     sheet = Image.new("RGBA", (cols * PW, len(raster) * PH), (0, 0, 0, 0))
     meta_frames, tags = [], []
@@ -1076,6 +1079,7 @@ def write_sheet(prefix, raster, anims, out_dir, PW, PH, meta_extra):
     meta = {"app": "VectorForge", "version": VERSION, "image": f"{prefix}_sheet.png",
             "size": {"w": sheet.width, "h": sheet.height}, "cell": {"w": PW, "h": PH}, "frameTags": tags}
     meta.update(meta_extra)
+    vfgame.enrich_sheet_meta(meta, raster, anims, spec_events, {an: anim_durations(anims[an]) for an in raster})
     with open(os.path.join(out_dir, f"{prefix}_sheet.json"), "w", encoding="utf-8") as f:
         json.dump({"frames": meta_frames, "meta": meta}, f, indent=2)
     states = []
@@ -1444,7 +1448,8 @@ def render_layers(spec, pal, anims, sc, out_dir, frames_meta):
 
 
 def sheet_meta(spec, sc):
-    meta = {"design": {"size": cell_size(spec), "scale": sc}, "svg": {"frames_dir": "svg"}}
+    meta = {"design": {"size": cell_size(spec), "scale": sc}, "svg": {"frames_dir": "svg"},
+            "_spec_events": spec.get("events")}
     if spec.get("unity"):
         u = dict(spec["unity"])
         if "ppu" in u:
