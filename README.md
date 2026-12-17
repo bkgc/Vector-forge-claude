@@ -10,13 +10,30 @@ VectorForge is a [Claude Code](https://claude.com/claude-code) plugin and the ve
 
 ![Potion](samples/potion_idle.gif) ![Gem spin](samples/gem_spin.gif) ![Button sheen](samples/ui_button_shine.gif)
 
-![Colour variants, hit flash and silhouette](samples/variants.png)
-
-![UI: button states, icon set, banner with vector text, 9-slice panel, bar and cursor](samples/ui_overview.png)
-
-![VFX: explosion, smoke, fire, slash, hit spark and dust](samples/vfx_overview.png)
-
 The two animated SVGs in [`samples/`](samples) ([hero attack](samples/humanoid_attack.svg), [slime hop](samples/slime_hop.svg)) play in any browser.
+
+## What it can do
+
+Every row links to a picture made by VectorForge from one of the specs in [`examples/`](plugins/vector-forge/skills/vector-forge/examples).
+
+| What | Example |
+|---|---|
+| Rigged characters (side view, top-down, isometric) | [Characters](#characters) |
+| Colour variants, hit flash and silhouettes | [Characters](#characters) |
+| Chibi characters assembled from vector pieces | [Characters](#characters) |
+| Heroes, enemies and animals drawn by code | [Characters](#characters) |
+| Parallax backgrounds, villages and farms that move | [Backgrounds and environments](#backgrounds-and-environments) |
+| Autotile tilesets, furnished rooms and level packs by day and night | [Tilesets, interiors and scenery packs](#tilesets-interiors-and-scenery-packs) |
+| Buttons, panels, bars, banners, cursors and whole UI kits | [UI](#ui) |
+| A Clash Royale style card hand | [UI](#ui) |
+| Spells in nine elements, explosions, fire, slashes and dust | [Spells and effects](#spells-and-effects) |
+| A picture turned into vector shapes | [Image tracing](#image-tracing) |
+| Animator, triggers and hit events in Unity | [Animator and gameplay events](#animator-and-gameplay-events) |
+| Hurtboxes, hitboxes and furniture colliders | [Hitboxes](#hurtboxes-hitboxes-and-footprints) |
+| Normal maps for URP 2D lights | [Normal maps](#normal-maps-for-2d-lights) |
+| Swappable weapons and equipment | [Equipment layers](#equipment-layers) |
+| One palette, scale and size rule for the game | [Game style and audit](#one-style-for-the-whole-game) |
+| Phone and PC sizes and compression | [Mobile and PC](#mobile-and-pc) |
 
 ## Gallery
 
@@ -62,7 +79,9 @@ Depth layers built from separate pieces (sky, clouds, mountains, two tree rows a
 
 `actor_side_party`, `actor_topdown_hero`, `actor_mushroom`, `actor_animals`: characters and animals made by code, with shadow, flash, stun, projectiles and portraits.
 
-The rigged characters at the top of this page are `humanoid`, `robot`, `slime`, `topdown_hero` and `iso_mage`.
+The rigged characters at the top of this page are `humanoid`, `robot`, `slime`, `topdown_hero` and `iso_mage`. Each can be recoloured, flashed white when hit or turned into a silhouette, frame-aligned with the base sheet:
+
+![Colour variants, hit flash and silhouette](samples/variants.png)
 
 ### UI
 
@@ -72,7 +91,11 @@ The rigged characters at the top of this page are `humanoid`, `robot`, `slime`, 
 
 ![Banner with a pulse](samples/gallery/banner_pulse.gif) ![Health bar with a damage trail](samples/gallery/bar_damage.gif) ![Cursor idle and select](samples/gallery/cursors.gif)
 
-`ui_banner`, `ui_bar`, `ui_cursor` (plus `ui_button`, `ui_panel`, `ui_icons` and `ui_bar_fill` in the overview at the top)
+`ui_banner`, `ui_bar`, `ui_cursor`
+
+![UI: button states, icon set, banner with vector text, 9-slice panel, bar and cursor](samples/ui_overview.png)
+
+`ui_button`, `ui_panel`, `ui_icons` and `ui_bar_fill`
 
 ![Card kit: rarity frames, cost drops, card back, states, sample cards and the elixir bar](samples/gallery/cards_kit.png)
 
@@ -88,13 +111,93 @@ The rigged characters at the top of this page are `humanoid`, `robot`, `slime`, 
 
 ![Dust puff and hit spark](samples/gallery/dust_hit.gif)
 
-`vfx_dust`, `vfx_hit` (plus `vfx_explosion`, `vfx_fire`, `vfx_slash` and `vfx_particles` at the top)
+`vfx_dust`, `vfx_hit`
+
+![VFX: explosion, smoke, fire, slash, hit spark and dust](samples/vfx_overview.png)
+
+`vfx_explosion`, `vfx_fire`, `vfx_slash` and `vfx_particles`
 
 ### Image tracing
 
 ![Orb traced from a PNG and animated](samples/gallery/imported_orb.gif)
 
 `imported_orb`: a raster picture turned into vector shapes, then animated.
+
+## Ready for Unity games
+
+These are the parts that turn art into something you can play with in Unity. The pictures come from the `humanoid` and `interior_home` examples; rebuild them with `python tools/build_game_samples.py`.
+
+### Animator and gameplay events
+
+![Animator built on import: Speed for idle, walk and run, triggers for jump, attack and hurt, a Dead bool, and events on their exact frames](samples/game/animator_events.png)
+
+A character sheet gets a game Animator: `Speed` blends idle, walk and run; `Jump`, `Attack` and `Hurt` are triggers from Any State; `Dead` plays the death. The gold frames are AnimationEvents placed by VectorForge (`takeoff`, `strike`, `hit`, `ground`), and `<name>_Character.prefab` raises them through `onEvent`. Events you list for an animation replace its defaults:
+
+```json
+"events": {"attack": [{"frame": 2, "name": "strike"}, {"frame": 1, "name": "whoosh"}],
+           "walk": [{"frame": 2, "name": "step"}, {"frame": 6, "name": "step"}]}
+```
+
+```csharp
+var hero = GetComponent<VectorForgeCharacter>();
+hero.Move(body.linearVelocity, 5f);
+if (Input.GetButtonDown("Fire1")) hero.Play("attack");
+hero.onEvent.AddListener(e => { if (e == "strike") swordSound.Play(); });
+```
+
+### Hurtboxes, hitboxes and footprints
+
+![Hurtbox and hitbox on each attack frame, and the footprint collider of a bed](samples/game/hitboxes.gif)
+
+Each frame stores the body (`hurtbox`) and attack frames store what reaches past it (`hitbox`). The prefab's `BoxCollider2D` follows the body and `VectorForgeHitboxes` calls `onHit` once per target per swing. Floor furniture gets only its base as the physics shape, so a collider blocks the base and not the whole picture.
+
+### Normal maps for 2D lights
+
+![A sprite, its normal map, and the sprite lit by a moving 2D light; the same for a furnished room](samples/game/normal_lighting.gif)
+
+```
+python .../vectorforge.py render examples/humanoid.json --normals
+```
+
+or `"normal_map": true` in a spec or the game style. The importer plugs `_sheet_normal.png` and `_atlas_normal.png` into the sprites, so URP 2D lights shade the art with depth. Floors, walls and ground pieces stay seamless.
+
+### Equipment layers
+
+![Attack frames: the body, the sword layer, and both together](samples/game/equipment_layers.png)
+
+`"layers": {"sword": ["sword", "smear"]}` moves those parts to their own synced sheet. Unity keeps the layer in step with the body, so you can swap weapons, hats or shields without new body art.
+
+### One style for the whole game
+
+Put a `game_style.json` at the root of your art folder and every spec below it (up to three folders down) uses it: the palette, Pixels Per Unit, outline, scale, colour budget and the cell size per role (`"role": "enemy"` in a spec, or the character block's role).
+
+```json
+{"name": "finger-god", "palette": "sweetie16", "unity": {"ppu": 16, "pivot": [0.5, 0.1]}, "scale": 8,
+ "max_colors": 12, "sizes": {"player": [32, 32], "enemy": [32, 32], "prop": [16, 16]}}
+```
+
+Values in a spec still win; `"style": "path/to/style.json"` picks another file and `"style": false` opts out. Render lint then warns when a sprite breaks the game's rules, and `vectorforge.py audit <folder>` checks a whole folder at once. This is its real output for a folder with a slime enemy and a gem left at 100 units per Unity unit:
+
+```
+$ vectorforge.py audit art
+5 VectorForge file(s) in art, style game_style.json
+mixed world scale (design units per Unity unit): 32 units: 1 file(s), e.g. enemies/slime/slime_sheet.json; 100 units: 2 file(s), e.g. gem/gem_sheet.json
+gem/gem_sheet.json: 100 design units per Unity unit, the game uses 16
+gem/x8/gem_sheet.json: 100 design units per Unity unit, the game uses 16
+enemies/slime/slime_sheet.json: 32 design units per Unity unit, the game uses 16
+enemies/slime/slime_sheet.json: enemy cells are 38x35 units, the game uses 32x32
+texture density goes from 215.584 to 800 pixels per Unity unit (e.g. enemies/slime/slime_sheet.json and gem/x8/gem_sheet.json): side by side the lower one looks blurry; render it with a larger scale
+```
+
+`--strict` exits with status 1 for CI.
+
+### Mobile and PC
+
+```json
+{"target": "mobile"}
+```
+
+In a spec or the game style, `"target": "mobile"` renders plain sprites at a phone-friendly size, sets ASTC compression on Android and iOS and keeps every sheet within 2048 px by wrapping long animations onto more rows. `"target": "pc"` keeps full size. `"unity": {"compression": "auto", "max_size": 2048}` sets the same by hand. *Tools → VectorForge → Build Game Sprite Atlases* packs the whole game into Characters, Environment, UI and VFX atlases.
 
 ## Why vector
 
@@ -158,17 +261,6 @@ python .../vectorforge.py install-unity ~/MyGame      # copies the Unity importe
 
 Each render writes `<name>_sheet.png/.json/.svg`, a self-playing `<name>_<anim>.svg` per animation, `svg/<name>_<anim>_<i>.svg` per frame, a PNG per single-frame state, GIF previews, variant and layer sheets, `x<N>/` extra sizes and `<name>_preview.png`. The spec format is in [`spec-format.md`](plugins/vector-forge/skills/vector-forge/references/spec-format.md) and the examples in [`examples/`](plugins/vector-forge/skills/vector-forge/examples).
 
-### One style for the whole game
-
-Put a `game_style.json` at the root of your art folder and every spec below it (up to three folders down) uses it: the palette, Pixels Per Unit, outline, scale, colour budget and the cell size per role (`"role": "enemy"` in a spec, or the character block's role).
-
-```json
-{"name": "finger-god", "palette": "sweetie16", "unity": {"ppu": 16, "pivot": [0.5, 0.1]}, "scale": 8,
- "max_colors": 12, "sizes": {"player": [32, 32], "enemy": [32, 32], "prop": [16, 16]}}
-```
-
-Values in a spec still win; `"style": "path/to/style.json"` picks another file and `"style": false` opts out. Render lint then warns when a sprite breaks the game's rules, and `vectorforge.py audit <folder>` checks a whole folder at once: a mixed world scale between files, PPU and cell sizes that differ from the style, and sheets rendered at a much lower density than the rest (`--strict` exits with status 1 for CI).
-
 ## Unity
 
 1. `vectorforge.py install-unity <project>` copies `Editor/`, `Runtime/` and `Shaders/` into `Assets/VectorForge/`.
@@ -190,6 +282,7 @@ Import the `svg/` frames (set the import *Scale*) or the PNG sheet; the sheet JS
 python -m pip install -r requirements-dev.txt
 python tests/test_vectorforge.py -v
 python tools/build_gallery.py                         # rebuild samples/gallery/
+python tools/build_game_samples.py                    # rebuild samples/game/ and print an audit
 VF_UPDATE_GOLDEN=1 python tests/test_vectorforge.py   # after an intended visual change
 ```
 
@@ -211,7 +304,7 @@ VectorForge es un plugin de [Claude Code](https://claude.com/claude-code), el he
 
 **Qué incluye**: personajes con rig completo (humanoide lateral, robot, héroe top-down de 4 direcciones, mago isométrico), variantes de color, destello de golpe y siluetas, capas de equipo, UI (botones con estados, paneles 9-slice, barras con estela de daño, iconos, cursor, banners con fuente vectorial con acentos), efectos (explosión, fuego en bucle, corte, impacto, polvo, partículas), un kit chibi (`vectorforge.py kit --preset knight`: 24 personajes y 5 monstruos armados con piezas vectoriales), fondos por capas de profundidad con neblina y bucle sin costuras, exportados también pieza por pieza (cada árbol, nube, roca o casa en su propio SVG y PNG), tilesets autotile de 47 piezas con reglas para Unity, interiores por piezas (pisos y paredes sin costuras, borde autotile y 28 muebles, con reloj, plantas, lámparas, tele, cocina y lavabo animados), paquetes de escenario por piezas (terreno autotile en 14 temas, plataformas, cielo, siluetas de ciudad, fachadas, 27 objetos y objetos de inventario, con árboles que se mecen, antorchas, faroles, semáforo, monedas que giran y versión de noche), kits de interfaz completos desde un solo spec (botones, interruptores animados, barras, marcos que brillan, paneles, gemas, insignias, estrellas, corazones y cargadores, en atlas 9-slice a cualquier tamaño), kits para juegos de cartas estilo Clash Royale (marcos por rareza, gota de costo, dorso, estados seleccionada, bloqueada y en espera, barra de elixir y efectos de toque, despliegue y brillo legendario, con tus retratos vectorizados), hechizos por elemento (remolinos, llamaradas, pilares de luz, vórtices, portales y proyectiles, dibujados una vez y coloreados en nueve elementos o con tu propia rampa, con inicio, bucle e impacto), personajes y animales hechos por código (humanoides con armas, siete especies de animales y un enemigo hongo, de lado o top-down en 4 u 8 direcciones, con sombra, destello, aturdimiento, proyectiles, tiras, GIF y retratos), generadores de escenario animados (árboles que se mecen, agua, humo de chimenea, faroles, luciérnagas, cascadas), vectorización de imágenes, reglas de calidad con `lint` y un importador de Unity que corta los sprites y crea los clips y el Animator.
 
-**Galería**: la [galería](#gallery) muestra un ejemplo de cada cosa que hace: fondos por capas en parallax, pueblo y granja animados, tileset, interior, escenarios de día, de noche y desde arriba, personajes del kit chibi, grupo de aventureros, héroe en 8 direcciones, animales, kit de interfaz sci-fi, barras, banners, cursores, hechizos en nueve elementos, efectos y una imagen vectorizada. Cada imagen indica el ejemplo de [`examples/`](plugins/vector-forge/skills/vector-forge/examples) que la genera; `python tools/build_gallery.py` la vuelve a armar.
+**Galería**: la tabla [What it can do](#what-it-can-do) enlaza una imagen de cada cosa que hace, y la [galería](#gallery) las muestra: fondos por capas en parallax, pueblo y granja animados, tileset, interior, escenarios de día, de noche y desde arriba, personajes del kit chibi, grupo de aventureros, héroe en 8 direcciones, animales, kit de interfaz sci-fi, barras, banners, cursores, kit de cartas, hechizos en nueve elementos, efectos y una imagen vectorizada. En [Ready for Unity games](#ready-for-unity-games) están el Animator con eventos, las hitboxes, la luz 2D con normal maps, las capas de equipo, la revisión de estilo y los ajustes para móvil; `python tools/build_game_samples.py` vuelve a generar esas imágenes. Cada imagen indica el ejemplo de [`examples/`](plugins/vector-forge/skills/vector-forge/examples) que la genera; `python tools/build_gallery.py` la vuelve a armar.
 
 **Instalar**:
 
