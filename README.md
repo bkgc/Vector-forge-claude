@@ -157,6 +157,7 @@ Each render writes `<name>_sheet.png/.json/.svg`, a self-playing `<name>_<anim>.
 1. `vectorforge.py install-unity <project>` copies `Editor/`, `Runtime/` and `Shaders/` into `Assets/VectorForge/`.
 2. Copy a render folder into `Assets/`. Sheets are sliced and animated on import; *Tools → VectorForge → Reimport VectorForge Assets* redoes it.
    - **Characters are ready to play**: sheets with `idle` (or `stand`) and other actions get a game Animator: `Speed` moves idle → walk → run, `DirX`/`DirY` pick the facing (one 2D blend tree per action on top-down and isometric sheets), each one-shot action (`Attack`, `Cast`, `Hurt`, `Jump`…) is a trigger from Any State that returns to idle, looping holds (`Stun`, `Block`) are bools, and `Dead` plays the death. Gameplay events land on their exact frame as AnimationEvents (`strike`, `spawn`, `hit`, `ground`, `takeoff`, plus your own from the spec's `"events"`). `<name>_Character.prefab` puts it together with `VectorForgeCharacter`: `Move(velocity, maxSpeed)`, `Play("attack")`, `SetHold("stun", true)`, `Die()` and `onEvent`.
+   - **Hurtboxes and hitboxes**: every character frame carries a `hurtbox` (the body, steady during attacks) and attack frames a `hitbox` (what reaches past the body, or an area just ahead of it). The prefab gets a `BoxCollider2D` that follows the body and `VectorForgeHitboxes`, which checks the attack area on those frames and calls `onHit` once per target per swing. Floor furniture in interior atlases gets its footprint as the physics shape, so a collider blocks the base and not the whole picture.
 3. For true vector sprites, install **Vector Graphics** (`com.unity.vectorgraphics`) and run *Tools → VectorForge → Build Clips From SVG Frames* on a `*_sheet.json`.
 4. UI: *Tools → VectorForge → UI → Setup Canvas Scaler* and *Create Sprite Atlas From Selected Folder*. VFX: additive prefabs and *Create Spark Particles From Selected Sprite*.
 
@@ -200,6 +201,6 @@ VectorForge es un plugin de [Claude Code](https://claude.com/claude-code), el he
 /plugin install vector-forge@vector-forge-marketplace
 ```
 
-**Listo para jugar en Unity**: los personajes traen un Animator con quieto, caminar y correr por velocidad, direcciones, ataques y daño desde cualquier estado y muerte, eventos de golpe en el cuadro exacto (`strike`, `spawn`, `hit`, `ground`) y un prefab con `VectorForgeCharacter` para moverlo y atacar con una línea.
+**Listo para jugar en Unity**: los personajes traen un Animator con quieto, caminar y correr por velocidad, direcciones, ataques y daño desde cualquier estado y muerte, eventos de golpe en el cuadro exacto (`strike`, `spawn`, `hit`, `ground`) y un prefab con `VectorForgeCharacter` para moverlo y atacar con una línea. Cada cuadro trae la caja del cuerpo y los cuadros de ataque la caja del golpe, que el prefab usa para detectar impactos (`onHit`); los muebles traen su base como forma física.
 
 **Usar**: pídeselo a Claude con tus palabras o con `/vector <qué dibujar>`. Para Unity, ejecuta `vectorforge.py install-unity <proyecto>` y copia la carpeta generada dentro de `Assets/`.

@@ -921,6 +921,9 @@ class Kit(unittest.TestCase):
         self.assertIn("presets:", vfkit.describe())
 
 
+PROPS_PLACE = {k: v[2] for k, v in vfinterior.PROPS.items()}
+
+
 class Game(unittest.TestCase):
     """Game pipeline metadata: Animator layout (meta.animator) and gameplay events (meta.events)."""
 
@@ -963,6 +966,35 @@ class Game(unittest.TestCase):
         res, _ = render_dict(s)
         evs = read_json(res["sheet"][:-4] + ".json")["meta"]["events"]
         self.assertIn({"tag": "attack", "frame": 1, "name": "swing_sfx"}, evs)
+
+    def test_hurtbox_and_hitbox(self):
+        res, _ = render_dict(read_json(SKILL, "examples", "kit_knight.json"))
+        doc = read_json(res["json"])
+        cell = doc["meta"]["cell"]
+        strike = next(e for e in doc["meta"]["events"] if e["name"] == "strike")
+        tag = next(t for t in doc["meta"]["frameTags"] if t["name"] == "attack")
+        hit_frames = [i - tag["from"] for i in range(tag["from"], tag["to"] + 1) if "hitbox" in doc["frames"][i]]
+        self.assertIn(strike["frame"], hit_frames)
+        self.assertNotIn(0, hit_frames)
+        for fr in doc["frames"]:
+            x, y, w, h = fr["hurtbox"]
+            self.assertTrue(w > 0 and h > 0 and x + w <= cell["w"] and y + h <= cell["h"])
+        f = doc["frames"][tag["from"] + strike["frame"]]
+        hx, hy, hw, hh = f["hitbox"]
+        bx, by, bw, bh = f["hurtbox"]
+        self.assertGreater(hx + hw, bx + bw)  # the attack reaches past the body, facing right
+
+    def test_interior_footprints(self):
+        res, _ = render_dict(read_json(SKILL, "examples", "interior_home.json"))
+        path = res["atlas"][0]
+        sprites = read_json(path[:-4] + ".json")["sprites"]
+        fps = {s["set"]: s for s in sprites if "footprint" in s}
+        self.assertIn("double_bed", fps)
+        self.assertNotIn("rug", fps)
+        self.assertFalse(any(PROPS_PLACE.get(k) == "wall" for k in fps))
+        s = fps["double_bed"]
+        x, y, w, h = s["footprint"]
+        self.assertTrue(0 < h < s["h"] / 2 and x + w <= s["w"])
 
     def test_ui_and_vfx_have_no_animator(self):
         for ex in ("ui_button.json", "vfx_explosion.json"):

@@ -57,7 +57,7 @@ namespace VectorForge.EditorTools
 {
     [Serializable] internal class VFRect { public int x, y, w, h; }
     [Serializable] internal class VFSize { public int w, h; }
-    [Serializable] internal class VFFrame { public string filename; public VFRect frame; public int duration; }
+    [Serializable] internal class VFFrame { public string filename; public VFRect frame; public int duration; public int[] hurtbox; public int[] hitbox; }
     [Serializable] internal class VFTag { public string name; public int from; public int to; public float fps; public bool loop; public int row; }
     [Serializable] internal class VFUnity { public float ppu; public float[] pivot; }
     [Serializable] internal class VFUi { public int[] reference_resolution; public int grid; }
@@ -82,7 +82,7 @@ namespace VectorForge.EditorTools
     // looping prop animations inside an atlas (interiors: lamps, clocks, plants, curtains, TV, water)
     [Serializable] internal class VFAtlasAnim { public string name; public string[] sprites; public float fps; public bool loop; }
     [Serializable] internal class VFTile { public int index, mask, variant, x, y, w, h; }
-    [Serializable] internal class VFSprite { public string name; public int x, y, w, h; public float[] pivot; public int[] border; }
+    [Serializable] internal class VFSprite { public string name; public int x, y, w, h; public float[] pivot; public int[] border; public int[] footprint; }
     [Serializable] internal class VFRule { public string[] sprites; public string output; public int[] neighbors; }
     [Serializable] internal class VFRuleTile { public string name; public string kind; public string @default; public VFRule[] rules; }
     [Serializable] internal class VFDoc { public VFFrame[] frames; public VFTile[] tiles; public VFSprite[] sprites; public VFMeta meta; }
@@ -114,7 +114,7 @@ namespace VectorForge.EditorTools
     public class VectorForgePostprocessor : AssetPostprocessor
     {
         // Bump when the import logic changes so Unity re-runs it.
-        public override uint GetVersion() => 10;
+        public override uint GetVersion() => 11;
 
         internal static VFInfo Identify(string assetPath)
         {
@@ -251,6 +251,25 @@ namespace VectorForge.EditorTools
             }
 
             dp.SetSpriteRects(rects.ToArray());
+            // floor furniture: the physics shape is its footprint (the base you bump into in a 3/4 view),
+            // so a PolygonCollider2D or a Tilemap Collider 2D blocks the feet, not the whole picture
+            if (info.kind == VFKind.Atlas && info.doc.sprites != null)
+            {
+                var outlines = dp.GetDataProvider<ISpritePhysicsOutlineDataProvider>();
+                if (outlines != null)
+                    foreach (VFSprite sp in info.doc.sprites)
+                    {
+                        if (sp.footprint == null || sp.footprint.Length != 4) continue;
+                        SpriteRect r = rects.FirstOrDefault(x => x.name == sp.name);
+                        if (r == null) continue;
+                        // outline points are pixels from the centre of the sprite rect, y up
+                        float l = sp.footprint[0] - sp.w / 2f, rt = sp.footprint[0] + sp.footprint[2] - sp.w / 2f;
+                        float top = sp.h / 2f - sp.footprint[1], bot = sp.h / 2f - (sp.footprint[1] + sp.footprint[3]);
+                        outlines.SetOutlines(r.spriteID, new List<Vector2[]>
+                            { new[] { new Vector2(l, bot), new Vector2(l, top), new Vector2(rt, top), new Vector2(rt, bot) } });
+                        outlines.SetTolerance(r.spriteID, 0f);
+                    }
+            }
 #if UNITY_2021_2_OR_NEWER
             var ids = dp.GetDataProvider<ISpriteNameFileIdDataProvider>();
             if (ids != null)
@@ -644,6 +663,7 @@ namespace VectorForge.EditorTools
                 }
                 else Debug.LogWarning("VectorForge: VectorForgeCharacter not found; run install-unity again to copy Runtime/ " +
                                       "(without it the clips' gameplay events have no receiver).");
+                VectorForgeHitboxPrefab.Add(go, info);
                 PrefabUtility.SaveAsPrefabAsset(go, $"{animDir}/{info.prefix}_Character.prefab");
             }
             finally
@@ -651,6 +671,40 @@ namespace VectorForge.EditorTools
                 UnityEngine.Object.DestroyImmediate(go);
             }
         }
+    }
+
+    // Hurtbox and hitboxes from the sheet JSON (frames[].hurtbox / hitbox, cell pixels, top-left origin):
+    // a BoxCollider2D that follows the body and VectorForgeHitboxes, which checks the attack area on the
+    // strike frames and raises onHit once per target per swing.
+    internal static class VectorForgeHitboxPrefab
+    {
+        internal static void Add(GameObject go, VFInfo info)
+        {
+            VFFrame[] frames = info.doc.frames;
+            if (frames == null || !frames.Any(f => f.hurtbox != null && f.hurtbox.Length == 4)) return;
+            Type t = Type.GetType("VectorForge.VectorForgeHitboxes, Assembly-CSharp");
+            if (t == null)
+            {
+                Debug.LogWarning("VectorForge: VectorForgeHitboxes not found; run install-unity again to copy Runtime/.");
+                return;
+            }
+            var body = go.AddComponent<BoxCollider2D>();
+            var so = new SerializedObject(go.AddComponent(t));
+            so.FindProperty("body").objectReferenceValue = body;
+            SerializedProperty names = so.FindProperty("frameNames");
+            SerializedProperty hurt = so.FindProperty("hurtboxes");
+            SerializedProperty hit = so.FindProperty("hitboxes");
+            names.arraySize = hurt.arraySize = hit.arraySize = frames.Length;
+            for (int i = 0; i < frames.Length; i++)
+            {
+                names.GetArrayElementAtIndex(i).stringValue = frames[i].filename;
+                hurt.GetArrayElementAtIndex(i).rectValue = ToRect(frames[i].hurtbox);
+                hit.GetArrayElementAtIndex(i).rectValue = ToRect(frames[i].hitbox);
+            }
+            so.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        static Rect ToRect(int[] b) => b != null && b.Length == 4 ? new Rect(b[0], b[1], b[2], b[3]) : Rect.zero;
     }
 
     // A ready-to-spawn prefab for each VFX spec: SpriteRenderer (+ additive material), Animator, sorting
