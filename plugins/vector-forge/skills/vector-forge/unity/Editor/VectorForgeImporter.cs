@@ -37,6 +37,8 @@
 // seamless layer textures import with Wrap Mode U = Repeat for the VectorForge/ScrollUV shader.
 //        Tools > VectorForge > Create Sorting Layers (Background, GroundFX, Characters, VFX, Foreground)
 //        Tools > VectorForge > Backgrounds > Create Ambient Particles
+//   <name>_sheet_normal.png / <name>_atlas_normal.png -> Normal map (Bilinear, no compression), set as the
+//                                             sheet's _NormalMap secondary texture for URP 2D lights.
 // Every frame also exists as svg/<name>_<anim>_<i>.svg. With the Vector Graphics package
 // (com.unity.vectorgraphics) installed, Tools > VectorForge > Build Clips From SVG Frames makes
 // AnimationClips from those SVG sprites instead (VectorForgeSvgClips.cs): sharp at any zoom.
@@ -114,7 +116,7 @@ namespace VectorForge.EditorTools
     public class VectorForgePostprocessor : AssetPostprocessor
     {
         // Bump when the import logic changes so Unity re-runs it.
-        public override uint GetVersion() => 11;
+        public override uint GetVersion() => 12;
 
         internal static VFInfo Identify(string assetPath)
         {
@@ -122,6 +124,7 @@ namespace VectorForge.EditorTools
             string dir = Path.GetDirectoryName(assetPath) ?? "";
             string file = Path.GetFileNameWithoutExtension(assetPath);
             if (file.EndsWith("_preview", StringComparison.Ordinal)) return null;
+            if (NormalMapBase(assetPath) != null) return null; // imported as a normal map, see below
 
             if (file.EndsWith("_atlas", StringComparison.Ordinal))
             {
@@ -181,8 +184,33 @@ namespace VectorForge.EditorTools
             }
         }
 
+        // <name>_sheet_normal.png / <name>_atlas_normal.png next to their sheet or atlas (render --normals, or
+        // "normal_map" in the spec or the game style): lighting data for URP 2D lights. Returns the base PNG path.
+        internal static string NormalMapBase(string assetPath)
+        {
+            string file = Path.GetFileNameWithoutExtension(assetPath);
+            if (!file.EndsWith("_normal", StringComparison.Ordinal)) return null;
+            string baseFile = file.Substring(0, file.Length - "_normal".Length);
+            if (!baseFile.EndsWith("_sheet", StringComparison.Ordinal) && !baseFile.EndsWith("_atlas", StringComparison.Ordinal))
+                return null;
+            string dir = Path.GetDirectoryName(assetPath) ?? "";
+            string json = Path.Combine(dir, baseFile + ".json");
+            return File.Exists(json) && Load(json) != null ? Path.Combine(dir, baseFile + ".png").Replace('\\', '/') : null;
+        }
+
         void OnPreprocessTexture()
         {
+            if (NormalMapBase(assetPath) != null)
+            {
+                var nti = (TextureImporter)assetImporter;
+                nti.textureType = TextureImporterType.NormalMap;
+                nti.filterMode = FilterMode.Bilinear;
+                nti.textureCompression = TextureImporterCompression.Uncompressed;
+                nti.mipmapEnabled = false;
+                nti.convertToNormalmap = false;
+                nti.wrapMode = TextureWrapMode.Clamp;
+                return;
+            }
             VFInfo info = Identify(assetPath);
             if (info == null) return;
             var ti = (TextureImporter)assetImporter;
@@ -251,6 +279,7 @@ namespace VectorForge.EditorTools
             }
 
             dp.SetSpriteRects(rects.ToArray());
+            VectorForgeNormalMaps.Assign(dp, ti.assetPath);
             // floor furniture: the physics shape is its footprint (the base you bump into in a 3/4 view),
             // so a PolygonCollider2D or a Tilemap Collider 2D blocks the feet, not the whole picture
             if (info.kind == VFKind.Atlas && info.doc.sprites != null)
@@ -295,6 +324,7 @@ namespace VectorForge.EditorTools
 
         static void OnPostprocessAllAssets(string[] imported, string[] deleted, string[] moved, string[] movedFrom)
         {
+            VectorForgeNormalMaps.AfterImport(imported);
             var sheets = new List<string>();
             var ruleSources = new List<string>();
             var animAtlases = new List<string>();
@@ -669,6 +699,43 @@ namespace VectorForge.EditorTools
             finally
             {
                 UnityEngine.Object.DestroyImmediate(go);
+            }
+        }
+    }
+
+    // Lit 2D: the normal map becomes the sprites' _NormalMap secondary texture, which URP's Sprite-Lit material
+    // and 2D lights use. The normal map may import after its sheet; then the sheet is imported again once.
+    internal static class VectorForgeNormalMaps
+    {
+        static readonly HashSet<string> waiting = new HashSet<string>();
+
+        internal static void Assign(ISpriteEditorDataProvider dp, string sheetPath)
+        {
+            string normalPath = sheetPath.Substring(0, sheetPath.Length - 4) + "_normal.png";
+            var secondary = dp.GetDataProvider<ISecondaryTextureDataProvider>();
+            if (secondary == null) return;
+            var keep = (secondary.textures ?? new SecondarySpriteTexture[0]).Where(t => t.name != "_NormalMap").ToList();
+            if (File.Exists(normalPath))
+            {
+                var tex = AssetDatabase.LoadAssetAtPath<Texture2D>(normalPath);
+                if (tex == null)
+                {
+                    waiting.Add(sheetPath); // not imported yet: retry after it is
+                    secondary.textures = keep.ToArray();
+                    return;
+                }
+                keep.Add(new SecondarySpriteTexture { name = "_NormalMap", texture = tex });
+            }
+            secondary.textures = keep.ToArray();
+        }
+
+        internal static void AfterImport(string[] imported)
+        {
+            foreach (string p in imported)
+            {
+                string sheet = VectorForgePostprocessor.NormalMapBase(p);
+                if (sheet == null || !waiting.Remove(sheet)) continue;
+                EditorApplication.delayCall += () => AssetDatabase.ImportAsset(sheet, ImportAssetOptions.ForceUpdate);
             }
         }
     }

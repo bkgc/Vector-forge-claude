@@ -597,7 +597,7 @@ def load_spec(path):
 
 STYLE_FILE = "game_style.json"
 STYLE_KEYS = ("name", "palette", "unity", "outline", "scale", "drop_shadow", "margin", "max_colors", "sizes",
-              "light", "notes")
+              "light", "notes", "normal_map")
 
 
 def find_style(spec_dir, explicit=None):
@@ -637,6 +637,24 @@ def load_style(path):
     return st
 
 
+def normal_opts(spec):
+    """None, or the options for vfgame.normal_map_hd: "normal_map": true or
+    {"bevel": design units, "relief": 0-1, "strength": n}."""
+    nm = spec.get("normal_map")
+    if not nm:
+        return None
+    if nm is True:
+        return {}
+    if not isinstance(nm, dict) or any(k not in ("bevel", "relief", "strength") for k in nm):
+        raise SpecError("'normal_map' is true or {\"bevel\": units, \"relief\": 0-1, \"strength\": n}")
+    if "bevel" in nm and (not isinstance(nm["bevel"], (int, float)) or not 0.5 <= nm["bevel"] <= 8):
+        raise SpecError("'normal_map.bevel' must be a number of design units from 0.5 to 8")
+    return dict(nm)
+
+
+_NORMALS = [None]  # normal-map options of the spec being rendered (generators write sheets through HELPERS)
+
+
 def spec_role(spec):
     ch = spec.get("character") or {}
     if spec.get("role"):
@@ -668,6 +686,8 @@ def apply_style(spec):
     for k in ("outline", "scale", "drop_shadow", "margin"):
         if k in st and k not in spec and not gen:
             spec[k] = st[k]
+    if "normal_map" in st and "normal_map" not in spec and not (spec.get("ui") or spec.get("uikit")):
+        spec["normal_map"] = st["normal_map"]
     spec["_style"] = dict(st, _path=path)
     return spec
 
@@ -1243,6 +1263,7 @@ def write_sheet(prefix, raster, anims, out_dir, PW, PH, meta_extra):
     """raster: {anim: [Image]}; writes <prefix>_sheet.png/.json and one PNG per single-frame animation."""
     meta_extra = dict(meta_extra)
     spec_events = meta_extra.pop("_spec_events", None)
+    want_normals = meta_extra.pop("_normal_map", _NORMALS[0])
     cols = max(len(f) for f in raster.values())
     sheet = Image.new("RGBA", (cols * PW, len(raster) * PH), (0, 0, 0, 0))
     meta_frames, tags = [], []
@@ -1263,6 +1284,16 @@ def write_sheet(prefix, raster, anims, out_dir, PW, PH, meta_extra):
     meta = {"app": "VectorForge", "version": VERSION, "image": f"{prefix}_sheet.png",
             "size": {"w": sheet.width, "h": sheet.height}, "cell": {"w": PW, "h": PH}, "frameTags": tags}
     meta.update(meta_extra)
+    # recolour/flash variants and drop shadows are flat colours or copies: lighting them makes no sense
+    if want_normals is not None and not (meta_extra.get("variant_of") or meta_extra.get("overlay_for")
+                                         or meta_extra.get("layer") == "shadow" or meta_extra.get("ui")):
+        ppu_px = (meta_extra.get("design") or {}).get("scale") or meta_extra.get("scale")
+        nsheet = Image.new("RGBA", sheet.size, (128, 128, 255, 0))
+        for r, (an, frames) in enumerate(raster.items()):
+            for c, fr in enumerate(frames):
+                nsheet.paste(vfgame.normal_map_hd(fr, ppu_px, want_normals), (c * PW, r * PH))
+        nsheet.save(os.path.join(out_dir, f"{prefix}_sheet_normal.png"), optimize=True)
+        meta["normal_map"] = f"{prefix}_sheet_normal.png"
     vfgame.enrich_sheet_meta(meta, raster, anims, spec_events, {an: anim_durations(anims[an]) for an in raster},
                             meta_frames)
     with open(os.path.join(out_dir, f"{prefix}_sheet.json"), "w", encoding="utf-8") as f:
@@ -1657,9 +1688,19 @@ def sheet_meta(spec, sc):
     return meta
 
 
-def render(spec_path, out_dir=None, write_frames=False, zoom=None):
+def render(spec_path, out_dir=None, write_frames=False, zoom=None, normals=None):
     spec = load_spec(spec_path)
+    if normals:
+        spec["normal_map"] = spec.get("normal_map") or True
     validate(spec)
+    _NORMALS[0] = normal_opts(spec)
+    try:
+        return _render(spec, spec_path, out_dir, write_frames, zoom)
+    finally:
+        _NORMALS[0] = None
+
+
+def _render(spec, spec_path, out_dir, write_frames, zoom):
     name = spec["name"]
     out_dir = out_dir or os.path.join(os.path.dirname(os.path.abspath(spec_path)), f"{name}_out")
     os.makedirs(out_dir, exist_ok=True)
@@ -1766,6 +1807,11 @@ class _Helpers:
     margins = staticmethod(margins)
     cell_size = staticmethod(cell_size)
 
+    @staticmethod
+    def normal_map():
+        """Normal-map options of the spec being rendered (None: no normal maps)."""
+        return _NORMALS[0]
+
 
 HELPERS = _Helpers()
 
@@ -1834,6 +1880,7 @@ def main(argv=None):
     r.add_argument("--out")
     r.add_argument("--frames", action="store_true", help="also write one PNG per frame")
     r.add_argument("--zoom", type=int)
+    r.add_argument("--normals", action="store_true", help="also write normal maps for 2D lights (<name>_sheet_normal.png)")
     li = sub.add_parser("lint", help="check a spec against the quality rules")
     li.add_argument("specs", nargs="+")
     t = sub.add_parser("template", help="copy an example spec")
@@ -1873,7 +1920,7 @@ def main(argv=None):
                 out = a.out
                 if out and len(specs) > 1:
                     out = os.path.join(a.out, load_spec(s).get("name", os.path.splitext(os.path.basename(s))[0]))
-                results.append(render(s, out, a.frames, a.zoom))
+                results.append(render(s, out, a.frames, a.zoom, a.normals))
             if len(specs) > 1:
                 pairs = [(load_spec(s), r) for s, r in zip(specs, results)]
                 for hook in SCENE_HOOKS:

@@ -204,6 +204,10 @@ Every frame of a character sheet gets `hurtbox: [x, y, w, h]` (cell pixels, top-
 - `recolors` re-renders the sprite with palette keys swapped, so gradients, `shade` and `gloss` built from those keys follow. `#hex` entries are swapped after drawing.
 - `effects.flash` (white by default) and `silhouette` (very dark by default) fill the sprite with one colour; `outline_only` draws only contours. Each writes `<name>_<effect>_sheet.*` cell for cell with the base sheet.
 
+## Normal maps
+
+`"normal_map": true` (or `{"bevel": 3, "relief": 0.35, "strength": 1.6}`; also in the game style, or `render --normals`) writes `<name>_sheet_normal.png` next to each sheet and `<name>_atlas_normal.png` next to interior and scenery atlases. Height comes from the distance to the silhouette edge (`bevel`, 0.5-8 design units) mixed with the colour's brightness (`relief`), then Sobel slopes (`strength`). The map is worked out at about two pixels per design unit and smoothed back up to the sheet's size, so the bevel looks the same at any `scale` and edges stay soft like the art. Repeating floor, wall, ground and platform pieces get no bevel on their border, so tiles stay seamless. Flash, silhouette, shadow and UI sheets get none. The Unity importer imports them as normal maps (Bilinear, no compression) and sets them as the sheet's `_NormalMap` secondary texture for URP 2D lights.
+
 ## Game style (`game_style.json`)
 
 A style file shared by every asset of a game. It is picked up automatically from the spec's folder or up to three folders above; `"style": "<path>"` names one, `"style": false` ignores it. Keys: `name`, `palette` (used by plain specs that set none; generators keep their own palettes), `unity` (merged under the spec's `unity`; its `ppu` also applies to actors and to `magic` when they set none), `outline`, `scale`, `drop_shadow`, `margin`, `max_colors` (the flat colour budget; gradients don't count), `sizes` (role → `[w, h]` cell in design units), `light` and `notes` (free text for the art direction). Spec values always win.

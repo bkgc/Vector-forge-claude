@@ -29,6 +29,7 @@ import random
 from PIL import Image, ImageDraw, ImageFont
 
 import vfcore as vc
+import vfgame  # normal maps
 import vfinterior as vi
 
 VF = None
@@ -2191,6 +2192,11 @@ def render_scenery(spec, out_dir, zoom, H):
                     sprites.append(ent)
                 png = os.path.join(out_dir, f"{pre}_atlas.png")
                 atlas.save(png)
+                if H.normal_map() is not None:  # lit 2D: ground pieces stay seamless, props are bevelled
+                    vfgame.normal_atlas(atlas.size, [
+                        (R.nodes((p.name, fi, p.w, p.h), p.frames[fi], p.w, p.h, k), (pos[sn][0] * TS, pos[sn][1] * TS),
+                         p.group in ("ground", "platforms", "facades")) for sn, p, fi in entries],
+                        H.normal_map(), k).save(os.path.join(out_dir, f"{pre}_atlas_normal.png"))
                 with open(os.path.join(out_dir, f"{pre}_atlas.json"), "w", encoding="utf-8") as f:
                     json.dump({"sprites": sprites, "meta": {
                         "app": "VectorForge", "version": H.VERSION, "kind": "scenery_atlas", "image": f"{pre}_atlas.png",
