@@ -182,6 +182,19 @@ Positions are in canvas units; `life` and `start` are in frames; colours run hot
 
 **Track values**: a constant; a list with one value per frame; keyframes `[[t, v], ...]` with `t` from 0 to 1; or `{"keys": [...], "ease": "linear" | "smooth" | "in" | "out" | "step", "delay": 1}` / `{"values": [...]}`. A `delay` inside one property delays only that property.
 
+### Gameplay events
+
+Character sheets (any sheet with an `idle` or `stand` animation plus other actions) get `meta.animator`, the Animator layout the Unity importer builds, and `meta.events`, a list of `{"tag", "frame", "name"}`. Events are filled in automatically: `strike` on the attack frame that reaches furthest forward (`attack`, `slash`, `punch`, `kick`, `combo`, `bite`, `smash`…), `spawn` on `shoot`, `cast`, `throw` and `spell`, `hit` on the first frame of `hurt` and `death`, `ground` on the last death frame and `takeoff` on frame 1 of `jump`. Actor specs keep their own `meta.actor.events`. Add or move events in the spec; they win over the defaults for that animation:
+
+```jsonc
+"events": {
+  "attack": [{"frame": 3, "name": "strike"}, {"frame": 1, "name": "swing_sfx"}],
+  "cast":   [{"frame": 4, "name": "spawn"}]
+}
+```
+
+Animation names decide the Animator role: `idle`, `walk`, `run` (and `stand`, `move`, `sprint`) are locomotion driven by `Speed`; a direction suffix (`_down`, `_up`, `_left`, `_right`, `_side`, diagonals, `N`/`S`/`E`/`W`) groups clips into one state per action; looping actions become bools (`Stun`, `Block`); non-looping ones become triggers (`Attack`, `HeavyAttack`); and `death` / `die` becomes the `Dead` bool.
+
 ## Recolours and effects
 
 - `recolors` re-renders the sprite with palette keys swapped, so gradients, `shade` and `gloss` built from those keys follow. `#hex` entries are swapped after drawing.

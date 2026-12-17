@@ -63,11 +63,18 @@ namespace VectorForge.EditorTools
     [Serializable] internal class VFUi { public int[] reference_resolution; public int grid; }
     [Serializable] internal class VFVfx { public string blend; public string layer; public bool phased; public string end_phase; public string[] elements; }
     [Serializable] internal class VFBackground { public float depth; public string role; public bool seamless; public float scroll; }
+    // game-ready Animator layout written by vfgame.py: locomotion by Speed, actions by trigger, holds by bool,
+    // death by Dead, one 2D blend tree (DirX, DirY) per action on directional sheets
+    [Serializable] internal class VFAnimClip { public string tag; public float x, y; }
+    [Serializable] internal class VFAnimState { public string name; public string role; public string param; public float speed; public VFAnimClip[] clips; }
+    [Serializable] internal class VFAnimator { public string @default; public bool directional; public bool flip_x; public VFAnimState[] states; }
+    [Serializable] internal class VFEvent { public string tag; public int frame; public string name; }
     [Serializable] internal class VFMeta
     {
         public string app; public string image; public VFSize size; public VFSize cell; public VFSize tile;
         public VFTag[] frameTags; public int[] unity_border_LBRT; public VFUnity unity; public VFUi ui; public VFVfx vfx;
         public VFBackground background;
+        public VFAnimator animator; public VFEvent[] events;
         public string variant_of; public string layer_of; public string layer;
         public VFRuleTile[] rule_tiles;
         public VFAtlasAnim[] animations;
@@ -107,7 +114,7 @@ namespace VectorForge.EditorTools
     public class VectorForgePostprocessor : AssetPostprocessor
     {
         // Bump when the import logic changes so Unity re-runs it.
-        public override uint GetVersion() => 9;
+        public override uint GetVersion() => 10;
 
         internal static VFInfo Identify(string assetPath)
         {
@@ -312,10 +319,16 @@ namespace VectorForge.EditorTools
             string animDir = Path.Combine(dir, info.prefix + "_Animations").Replace('\\', '/');
             var clips = new List<AnimationClip>();
 
+            VFAnimator am = info.doc.meta.animator;
+            bool game = am != null && am.states != null && am.states.Length > 0;
+            var animTags = new HashSet<string>(game ? am.states.SelectMany(st => st.clips ?? new VFAnimClip[0]).Select(c => c.tag)
+                                                    : Enumerable.Empty<string>());
+            var clipByTag = new Dictionary<string, AnimationClip>();
             foreach (VFTag tag in info.doc.frameTags)
             {
                 int count = tag.to - tag.from + 1;
-                if (count < 2) continue; // single-frame tags are UI states / icons, not animations
+                // single-frame tags are UI states / icons, not animations (unless the Animator layout uses them)
+                if (count < 2 && !animTags.Contains(tag.name)) continue;
                 if (!AssetDatabase.IsValidFolder(animDir))
                     AssetDatabase.CreateFolder(dir.Replace('\\', '/'), info.prefix + "_Animations");
 
@@ -331,11 +344,13 @@ namespace VectorForge.EditorTools
                 clip.frameRate = variable ? 1000f : fps; // 1 ms sample grid keeps uneven timings exact
 
                 var keys = new List<ObjectReferenceKeyframe>();
+                var frameTimes = new float[count];
                 float t = 0f;
                 for (int i = 0; i < count; i++)
                 {
                     VFFrame f = info.doc.frames[tag.from + i];
                     float dur = f.duration > 0 ? f.duration / 1000f : 1f / fps;
+                    frameTimes[i] = t;
                     if (sprites.TryGetValue(f.filename, out Sprite sp))
                         keys.Add(new ObjectReferenceKeyframe { time = t, value = sp });
                     t += dur;
@@ -355,9 +370,20 @@ namespace VectorForge.EditorTools
                 cs.loopTime = tag.loop;
                 AnimationUtility.SetAnimationClipSettings(clip, cs);
 
+                // gameplay events (strike, spawn, hit, ground...) land on their exact frame and call
+                // VectorForgeEvent(name) on the GameObject (VectorForgeCharacter forwards them)
+                var evs = new List<AnimationEvent>();
+                if (info.doc.meta.events != null && !isUi)
+                    foreach (VFEvent e in info.doc.meta.events)
+                        if (e.tag == tag.name && e.frame >= 0 && e.frame < count)
+                            evs.Add(new AnimationEvent { time = frameTimes[e.frame], functionName = "VectorForgeEvent",
+                                                         stringParameter = e.name });
+                AnimationUtility.SetAnimationEvents(clip, evs.ToArray());
+
                 if (isNew) AssetDatabase.CreateAsset(clip, clipPath);
                 else EditorUtility.SetDirty(clip);
                 clips.Add(clip);
+                clipByTag[tag.name] = clip;
             }
 
             // recolour variants and equipment layers follow the base sheet's Animator: no controller of their own
@@ -367,7 +393,9 @@ namespace VectorForge.EditorTools
                 AnimatorController ctrl = AssetDatabase.LoadAssetAtPath<AnimatorController>(ctrlPath);
                 if (ctrl == null) ctrl = AnimatorController.CreateAnimatorControllerAtPath(ctrlPath);
                 AnimatorStateMachine sm = ctrl.layers[0].stateMachine;
-                foreach (AnimationClip clip in clips)
+                bool built = game && VectorForgeGameAnimator.Build(ctrl, info, clipByTag);
+                if (built) VectorForgeGameAnimator.BuildCharacterPrefab(info, animDir, ctrl, sprites);
+                foreach (AnimationClip clip in built ? new List<AnimationClip>() : clips)
                 {
                     string stateName = clip.name.Substring(info.prefix.Length + 1);
                     ChildAnimatorState found = sm.states.FirstOrDefault(s => s.state.name == stateName);
@@ -450,6 +478,178 @@ namespace VectorForge.EditorTools
             }
             AssetDatabase.SaveAssets();
             if (made > 0) Debug.Log($"VectorForge: {info.prefix}: {made} prop animation clips");
+        }
+    }
+
+    // Game-ready Animator for character sheets (meta.animator from vfgame.py):
+    //   Speed (float)      idle -> walk -> run by thresholds (0.1 walk, 0.6 run): set it to |velocity| / maxSpeed
+    //   DirX, DirY (float) facing; directional sheets get one 2D blend tree per action on these
+    //   <Action> (trigger) one-shot actions (Attack, Cast, Hurt, Jump...) from Any State, back to idle when done
+    //   <Hold> (bool)      looping holds (Stun, Block): stay while true
+    //   Dead (bool)        death from Any State; nothing interrupts it until Dead is false again
+    // VectorForgeCharacter (Runtime/) drives these parameters and receives the clips' gameplay events.
+    internal static class VectorForgeGameAnimator
+    {
+        internal static bool Build(AnimatorController ctrl, VFInfo info, Dictionary<string, AnimationClip> clipByTag)
+        {
+            VFAnimator am = info.doc.meta.animator;
+            AnimatorStateMachine sm = ctrl.layers[0].stateMachine;
+            var ours = new HashSet<string>(am.states.Select(st => st.name));
+            foreach (VFTag t in info.doc.frameTags) ours.Add(t.name); // states of the older one-state-per-clip layout
+            ChildAnimatorState foreign = sm.states.FirstOrDefault(cs => !ours.Contains(cs.state.name));
+            if (foreign.state != null || sm.stateMachines.Length > 0 || ctrl.layers.Length > 1)
+            {
+                Debug.Log($"VectorForge: {ctrl.name} has states or layers of your own; left as is. Delete the controller " +
+                          "to get the generated game layout again.");
+                return false;
+            }
+
+            // the controller is generated output: rebuild it from scratch on every import
+            foreach (ChildAnimatorState cs in sm.states.ToArray()) sm.RemoveState(cs.state);
+            foreach (AnimatorStateTransition tr in sm.anyStateTransitions.ToArray()) sm.RemoveAnyStateTransition(tr);
+            string ctrlPath = AssetDatabase.GetAssetPath(ctrl);
+            foreach (BlendTree old in AssetDatabase.LoadAllAssetsAtPath(ctrlPath).OfType<BlendTree>().ToArray())
+                UnityEngine.Object.DestroyImmediate(old, true);
+            foreach (AnimatorControllerParameter p in ctrl.parameters.ToArray()) ctrl.RemoveParameter(p);
+
+            ctrl.AddParameter("Speed", AnimatorControllerParameterType.Float);
+            ctrl.AddParameter("DirX", AnimatorControllerParameterType.Float);
+            ctrl.AddParameter("DirY", AnimatorControllerParameterType.Float);
+            bool hasDeath = am.states.Any(st => st.role == "death");
+            foreach (VFAnimState st in am.states)
+            {
+                if (string.IsNullOrEmpty(st.param) || ctrl.parameters.Any(p => p.name == st.param)) continue;
+                if (st.role == "action") ctrl.AddParameter(st.param, AnimatorControllerParameterType.Trigger);
+                else if (st.role == "hold" || st.role == "death") ctrl.AddParameter(st.param, AnimatorControllerParameterType.Bool);
+            }
+            // face down on top-down / isometric sheets, right on side-view sheets
+            AnimatorControllerParameter[] ps = ctrl.parameters;
+            foreach (AnimatorControllerParameter p in ps)
+            {
+                if (p.name == "DirY" && am.directional) p.defaultFloat = -1f;
+                if (p.name == "DirX" && !am.directional) p.defaultFloat = 1f;
+            }
+            ctrl.parameters = ps;
+
+            var states = new Dictionary<string, AnimatorState>();
+            int col = 0, row = 0;
+            foreach (VFAnimState st in am.states)
+            {
+                Motion m = MakeMotion(ctrl, st, clipByTag);
+                if (m == null) continue;
+                int c = st.role == "locomotion" ? 0 : st.role == "action" ? 1 : 2;
+                if (c != col) { col = c; row = 0; }
+                AnimatorState s = sm.AddState(st.name, new Vector3(260 + 260 * c, 40 + 70 * row++, 0));
+                s.motion = m;
+                states[st.name] = s;
+            }
+            if (states.Count == 0) return false;
+            AnimatorState def = states.TryGetValue(am.@default ?? "", out AnimatorState d) ? d : states.Values.First();
+            sm.defaultState = def;
+
+            // locomotion: each step up the Speed ladder and back down
+            List<VFAnimState> loco = am.states.Where(st => st.role == "locomotion" && states.ContainsKey(st.name))
+                                              .OrderBy(st => st.speed).ToList();
+            for (int i = 0; i + 1 < loco.Count; i++)
+            {
+                AnimatorState a = states[loco[i].name], b = states[loco[i + 1].name];
+                float th = loco[i + 1].speed;
+                Instant(a.AddTransition(b)).AddCondition(AnimatorConditionMode.Greater, th, "Speed");
+                Instant(b.AddTransition(a)).AddCondition(AnimatorConditionMode.Less, th, "Speed");
+            }
+
+            // death first: Any State transitions are checked in order
+            foreach (VFAnimState st in am.states.Where(st => st.role == "death" && states.ContainsKey(st.name)))
+            {
+                AnimatorStateTransition tr = Instant(sm.AddAnyStateTransition(states[st.name]));
+                tr.AddCondition(AnimatorConditionMode.If, 0, st.param);
+                tr.canTransitionToSelf = false;
+                Instant(states[st.name].AddTransition(def)).AddCondition(AnimatorConditionMode.IfNot, 0, st.param);
+            }
+            foreach (VFAnimState st in am.states.Where(st => (st.role == "action" || st.role == "hold") && states.ContainsKey(st.name)))
+            {
+                AnimatorState s = states[st.name];
+                AnimatorStateTransition tr = Instant(sm.AddAnyStateTransition(s));
+                tr.AddCondition(AnimatorConditionMode.If, 0, st.param);
+                if (hasDeath) tr.AddCondition(AnimatorConditionMode.IfNot, 0, "Dead");
+                if (st.role == "action")
+                {
+                    tr.canTransitionToSelf = true; // a new trigger restarts the attack (combos, rapid fire)
+                    AnimatorStateTransition back = s.AddTransition(def);
+                    back.hasExitTime = true;
+                    back.exitTime = 1f;
+                    back.duration = 0f;
+                    back.hasFixedDuration = true;
+                }
+                else
+                {
+                    tr.canTransitionToSelf = false;
+                    Instant(s.AddTransition(def)).AddCondition(AnimatorConditionMode.IfNot, 0, st.param);
+                }
+            }
+            EditorUtility.SetDirty(ctrl);
+            return true;
+        }
+
+        static AnimatorStateTransition Instant(AnimatorStateTransition tr)
+        {
+            tr.hasExitTime = false;
+            tr.exitTime = 0f;
+            tr.duration = 0f;
+            tr.hasFixedDuration = true;
+            return tr;
+        }
+
+        static Motion MakeMotion(AnimatorController ctrl, VFAnimState st, Dictionary<string, AnimationClip> clipByTag)
+        {
+            List<VFAnimClip> list = (st.clips ?? new VFAnimClip[0]).Where(c => clipByTag.ContainsKey(c.tag)).ToList();
+            if (list.Count == 0) return null;
+            if (list.Count == 1) return clipByTag[list[0].tag];
+            // one clip per facing; sprite curves are not blended, the closest direction plays
+            var bt = new BlendTree
+            {
+                name = st.name, blendType = BlendTreeType.SimpleDirectional2D,
+                blendParameter = "DirX", blendParameterY = "DirY", useAutomaticThresholds = false,
+                hideFlags = HideFlags.HideInHierarchy,
+            };
+            AssetDatabase.AddObjectToAsset(bt, ctrl);
+            foreach (VFAnimClip c in list) bt.AddChild(clipByTag[c.tag], new Vector2(c.x, c.y));
+            return bt;
+        }
+
+        // <prefix>_Character.prefab: SpriteRenderer on the Characters sorting layer, the generated Animator and
+        // VectorForgeCharacter. Regenerated on every import: make a Prefab Variant for your own changes.
+        internal static void BuildCharacterPrefab(VFInfo info, string animDir, AnimatorController ctrl,
+                                                  Dictionary<string, Sprite> sprites)
+        {
+            VFAnimator am = info.doc.meta.animator;
+            var go = new GameObject(info.prefix);
+            try
+            {
+                var sr = go.AddComponent<SpriteRenderer>();
+                VFAnimState first = am.states.FirstOrDefault(st => st.name == am.@default) ?? am.states[0];
+                string firstTag = first.clips != null && first.clips.Length > 0 ? first.clips[0].tag : null;
+                VFTag tag = info.doc.frameTags.FirstOrDefault(t => t.name == firstTag) ?? info.doc.frameTags[0];
+                if (sprites.TryGetValue(info.doc.frames[tag.from].filename, out Sprite sp)) sr.sprite = sp;
+                if (VectorForgeVfxPrefab.HasSortingLayer("Characters")) sr.sortingLayerName = "Characters";
+                go.AddComponent<Animator>().runtimeAnimatorController = ctrl;
+
+                Type t = Type.GetType("VectorForge.VectorForgeCharacter, Assembly-CSharp");
+                if (t != null)
+                {
+                    var so = new SerializedObject(go.AddComponent(t));
+                    so.FindProperty("flipWithDirection").boolValue = am.flip_x;
+                    so.FindProperty("directional").boolValue = am.directional;
+                    so.ApplyModifiedPropertiesWithoutUndo();
+                }
+                else Debug.LogWarning("VectorForge: VectorForgeCharacter not found; run install-unity again to copy Runtime/ " +
+                                      "(without it the clips' gameplay events have no receiver).");
+                PrefabUtility.SaveAsPrefabAsset(go, $"{animDir}/{info.prefix}_Character.prefab");
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(go);
+            }
         }
     }
 

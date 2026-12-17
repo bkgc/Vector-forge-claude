@@ -921,6 +921,56 @@ class Kit(unittest.TestCase):
         self.assertIn("presets:", vfkit.describe())
 
 
+class Game(unittest.TestCase):
+    """Game pipeline metadata: Animator layout (meta.animator) and gameplay events (meta.events)."""
+
+    @classmethod
+    def setUpClass(cls):
+        import vfgame
+        cls.g = vfgame
+
+    def tags(self, *names):
+        return [{"name": n, "from": 0, "to": 3, "loop": not any(w in n for w in ("attack", "hurt", "death", "jump"))}
+                for n in names]
+
+    def test_side_view_layout(self):
+        m = self.g.animator_meta(self.tags("idle", "walk", "run", "attack", "hurt", "death"))
+        roles = {s["name"]: s["role"] for s in m["states"]}
+        self.assertEqual(roles, {"idle": "locomotion", "walk": "locomotion", "run": "locomotion",
+                                 "attack": "action", "hurt": "action", "death": "death"})
+        self.assertEqual(m["default"], "idle")
+        self.assertTrue(m["flip_x"])
+
+    def test_directional_layout(self):
+        names = [f"{a}_{d}" for a in ("idle", "walk", "attack") for d in ("down", "up", "left", "right")]
+        m = self.g.animator_meta(self.tags(*names))
+        self.assertTrue(m["directional"])
+        walk = next(s for s in m["states"] if s["name"] == "walk")
+        self.assertEqual({(c["x"], c["y"]) for c in walk["clips"]}, {(0.0, -1.0), (0.0, 1.0), (-1.0, 0.0), (1.0, 0.0)})
+
+    def test_events_on_kit_character(self):
+        (res, out) = render_dict(read_json(SKILL, "examples", "kit_knight.json"))
+        meta = read_json(res["sheet"][:-4] + ".json")["meta"]
+        self.assertIn("animator", meta)
+        self.assertNotIn("_spec_events", meta)
+        ev = {(e["tag"], e["name"]) for e in meta["events"]}
+        self.assertIn(("attack", "strike"), ev)
+        self.assertIn(("death", "ground"), ev)
+
+    def test_spec_events_override(self):
+        s = read_json(SKILL, "examples", "kit_knight.json")
+        s["events"] = {"attack": [{"frame": 1, "name": "swing_sfx"}]}
+        res, _ = render_dict(s)
+        evs = read_json(res["sheet"][:-4] + ".json")["meta"]["events"]
+        self.assertIn({"tag": "attack", "frame": 1, "name": "swing_sfx"}, evs)
+
+    def test_ui_and_vfx_have_no_animator(self):
+        for ex in ("ui_button.json", "vfx_explosion.json"):
+            res, _ = render_dict(read_json(SKILL, "examples", ex))
+            meta = read_json(res["sheet"][:-4] + ".json")["meta"]
+            self.assertNotIn("animator", meta, ex)
+
+
 def golden_hashes():
     out = {}
     tmp = tempfile.mkdtemp()
