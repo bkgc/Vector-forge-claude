@@ -152,6 +152,17 @@ python .../vectorforge.py install-unity ~/MyGame      # copies the Unity importe
 
 Each render writes `<name>_sheet.png/.json/.svg`, a self-playing `<name>_<anim>.svg` per animation, `svg/<name>_<anim>_<i>.svg` per frame, a PNG per single-frame state, GIF previews, variant and layer sheets, `x<N>/` extra sizes and `<name>_preview.png`. The spec format is in [`spec-format.md`](plugins/vector-forge/skills/vector-forge/references/spec-format.md) and the examples in [`examples/`](plugins/vector-forge/skills/vector-forge/examples).
 
+### One style for the whole game
+
+Put a `game_style.json` at the root of your art folder and every spec below it (up to three folders down) uses it: the palette, Pixels Per Unit, outline, scale, colour budget and the cell size per role (`"role": "enemy"` in a spec, or the character block's role).
+
+```json
+{"name": "finger-god", "palette": "sweetie16", "unity": {"ppu": 16, "pivot": [0.5, 0.1]}, "scale": 8,
+ "max_colors": 12, "sizes": {"player": [32, 32], "enemy": [32, 32], "prop": [16, 16]}}
+```
+
+Values in a spec still win; `"style": "path/to/style.json"` picks another file and `"style": false` opts out. Render lint then warns when a sprite breaks the game's rules, and `vectorforge.py audit <folder>` checks a whole folder at once: a mixed world scale between files, PPU and cell sizes that differ from the style, and sheets rendered at a much lower density than the rest (`--strict` exits with status 1 for CI).
+
 ## Unity
 
 1. `vectorforge.py install-unity <project>` copies `Editor/`, `Runtime/` and `Shaders/` into `Assets/VectorForge/`.
@@ -202,5 +213,7 @@ VectorForge es un plugin de [Claude Code](https://claude.com/claude-code), el he
 ```
 
 **Listo para jugar en Unity**: los personajes traen un Animator con quieto, caminar y correr por velocidad, direcciones, ataques y daño desde cualquier estado y muerte, eventos de golpe en el cuadro exacto (`strike`, `spawn`, `hit`, `ground`) y un prefab con `VectorForgeCharacter` para moverlo y atacar con una línea. Cada cuadro trae la caja del cuerpo y los cuadros de ataque la caja del golpe, que el prefab usa para detectar impactos (`onHit`); los muebles traen su base como forma física.
+
+**Un estilo para todo el juego**: un `game_style.json` con paleta, PPU, contorno, escala, límite de colores y tamaño por rol que todos los sprites usan, y `vectorforge.py audit <carpeta>` para revisar que todo el juego tenga la misma escala y nitidez.
 
 **Usar**: pídeselo a Claude con tus palabras o con `/vector <qué dibujar>`. Para Unity, ejecuta `vectorforge.py install-unity <proyecto>` y copia la carpeta generada dentro de `Assets/`.

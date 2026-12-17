@@ -585,7 +585,191 @@ def load_spec(path):
         raise SpecError(f"cannot read spec: {e}")
     if isinstance(spec, dict):
         spec["_dir"] = os.path.dirname(os.path.abspath(path))
+        apply_style(spec)
     return spec
+
+
+# ============================================================================= game style profile
+# One game_style.json shared by every asset of a game: palette, PPU, outline, scale, colour budget and the
+# cell size per role (design units). A spec uses it with "style": "path/to/game_style.json", or automatically
+# when a game_style.json sits in the spec's folder or up to three folders above. "style": false opts out.
+# Spec values always win over the style.
+
+STYLE_FILE = "game_style.json"
+STYLE_KEYS = ("name", "palette", "unity", "outline", "scale", "drop_shadow", "margin", "max_colors", "sizes",
+              "light", "notes")
+
+
+def find_style(spec_dir, explicit=None):
+    if explicit is False:
+        return None
+    if isinstance(explicit, str):
+        p = explicit if os.path.isabs(explicit) else os.path.join(spec_dir, explicit)
+        if not os.path.isfile(p):
+            raise SpecError(f"style: cannot find '{explicit}'")
+        return os.path.abspath(p)
+    d = os.path.abspath(spec_dir)
+    for _ in range(4):
+        p = os.path.join(d, STYLE_FILE)
+        if os.path.isfile(p):
+            return p
+        parent = os.path.dirname(d)
+        if parent == d:
+            break
+        d = parent
+    return None
+
+
+def load_style(path):
+    try:
+        with open(path, encoding="utf-8") as f:
+            st = json.load(f)
+    except (OSError, json.JSONDecodeError) as e:
+        raise SpecError(f"style '{path}': {e}")
+    if not isinstance(st, dict):
+        raise SpecError(f"style '{path}' must be a JSON object")
+    bad = [k for k in st if k not in STYLE_KEYS and not k.startswith("$")]
+    if bad:
+        raise SpecError(f"style: unknown key(s) {', '.join(bad)} ({', '.join(STYLE_KEYS)})")
+    sizes = st.get("sizes") or {}
+    if not isinstance(sizes, dict) or not all(isinstance(v, list) and len(v) == 2 for v in sizes.values()):
+        raise SpecError("style: 'sizes' maps a role to [width, height] in design units, e.g. {\"player\": [32, 32]}")
+    return st
+
+
+def spec_role(spec):
+    ch = spec.get("character") or {}
+    if spec.get("role"):
+        return spec["role"]
+    if isinstance(ch, dict) and ch.get("role"):
+        return ch["role"]
+    if spec.get("ui") or spec.get("uikit"):
+        return "ui"
+    if spec.get("vfx") or spec.get("magic"):
+        return "vfx"
+    if spec.get("background"):
+        return "background"
+    return None
+
+
+def apply_style(spec):
+    path = find_style(spec["_dir"], spec.get("style"))
+    if not path:
+        return spec
+    st = load_style(path)
+    gen = generator_block(spec)
+    # generators draw with named colour keys of their own palettes: only plain specs take the style palette
+    if "palette" in st and "palette" not in spec and not gen:
+        spec["palette"] = st["palette"]
+    if isinstance(st.get("unity"), dict):
+        spec["unity"] = dict(st["unity"], **(spec.get("unity") or {}))
+        if isinstance(spec.get("magic"), dict) and "ppu" in st["unity"]:
+            spec["magic"].setdefault("ppu", st["unity"]["ppu"])
+    for k in ("outline", "scale", "drop_shadow", "margin"):
+        if k in st and k not in spec and not gen:
+            spec[k] = st[k]
+    spec["_style"] = dict(st, _path=path)
+    return spec
+
+
+def style_name(st):
+    return st.get("name") or os.path.basename(st["_path"])
+
+
+def style_palette_rgb(st):
+    """Opaque RGB colours of the style's palette (named base, hex dict, or $base + overrides + $ramps)."""
+    if not st or "palette" not in st:
+        return None
+    try:
+        pal = build_palette(st["palette"])
+    except SpecError:
+        return None
+    return {v[:3] for v in pal.values() if isinstance(v, tuple) and len(v) == 4 and v[3] > 0}
+
+
+def lint_style(spec, flat, cw, ch):
+    """Checks against the game's style profile: cell size for the role, flat colour budget, palette."""
+    st = spec.get("_style")
+    if not st:
+        return []
+    warns = []
+    name = style_name(st)
+    role = spec_role(spec)
+    want = (st.get("sizes") or {}).get(role) if role else None
+    if want and [round(cw, 3), round(ch, 3)] != [float(v) for v in want]:
+        warns.append(f"style {name}: {role} cells are {want[0]:g}x{want[1]:g} units in this game, "
+                     f"this one is {cw:g}x{ch:g}")
+    mc = st.get("max_colors")
+    if mc and len(flat) > mc and role != "background":
+        warns.append(f"style {name}: {len(flat)} flat colours, the game's budget is {mc} (gradients don't count)")
+    pal = style_palette_rgb(st)
+    if pal and "palette" in spec and spec["palette"] != st.get("palette"):
+        off = sorted(c for c in flat if c not in pal)
+        if off:
+            sample = ", ".join("#%02x%02x%02x" % c for c in off[:3])
+            warns.append(f"style {name}: {len(off)} flat colour(s) outside the game palette ({sample}...)")
+    return warns
+
+
+def audit(folder, style_path=None):
+    """Check a whole asset folder (a game's Assets/Art, an output folder) for consistency.
+    Vector art is anti-aliased, so colours are checked when each spec renders (lint), not here.
+    Returns (report lines, issue count)."""
+    folder = os.path.abspath(folder)
+    st_path = find_style(folder, style_path) if style_path else find_style(folder)
+    st = load_style(st_path) if st_path else None
+    style_ppu = ((st or {}).get("unity") or {}).get("ppu")
+    sizes = (st or {}).get("sizes") or {}
+    lines, issues = [], 0
+    world, texel = {}, {}
+    files = 0
+    for root, _, names in os.walk(folder):
+        for fn in sorted(names):
+            if not fn.endswith(".json") or fn == STYLE_FILE:
+                continue
+            jp = os.path.join(root, fn)
+            try:
+                with open(jp, encoding="utf-8") as f:
+                    doc = json.load(f)
+            except (OSError, json.JSONDecodeError):
+                continue
+            meta = doc.get("meta") if isinstance(doc, dict) else None
+            if not isinstance(meta, dict) or meta.get("app") != "VectorForge":
+                continue
+            files += 1
+            if meta.get("variant_of") or meta.get("overlay_for") or meta.get("layer_of"):
+                continue  # recolours, effects and layers follow their base sheet
+            rel = os.path.relpath(jp, folder)
+            design = meta.get("design") or {}
+            ui = bool(meta.get("ui")) or meta.get("kind") in ("ui_kit", "card_kit") or meta.get("role") == "ui"
+            ppu = (meta.get("unity") or {}).get("ppu")
+            sc = design.get("scale") or meta.get("scale")
+            if ppu and not ui:
+                texel.setdefault(round(float(ppu), 3), []).append(rel)
+                if sc:
+                    dppu = float(ppu) / float(sc)
+                    world.setdefault(round(dppu, 3), []).append(rel)
+                    if style_ppu and abs(dppu - style_ppu) > 1e-6:
+                        lines.append(f"{rel}: {dppu:g} design units per Unity unit, the game uses {style_ppu}")
+                        issues += 1
+            role = meta.get("role")
+            size = design.get("size")
+            if role in sizes and size and [float(v) for v in size] != [float(v) for v in sizes[role]]:
+                w, h = sizes[role]
+                lines.append(f"{rel}: {role} cells are {size[0]:g}x{size[1]:g} units, the game uses {w:g}x{h:g}")
+                issues += 1
+    if len(world) > 1:
+        groups = "; ".join(f"{k:g} units: {len(v)} file(s), e.g. {v[0]}" for k, v in sorted(world.items()))
+        lines.insert(0, f"mixed world scale (design units per Unity unit): {groups}")
+        issues += 1
+    if texel and max(texel) >= 2 * min(texel):
+        lo, hi = min(texel), max(texel)
+        lines.append(f"texture density goes from {lo:g} to {hi:g} pixels per Unity unit (e.g. {texel[lo][0]} and "
+                     f"{texel[hi][0]}): side by side the lower one looks blurry; render it with a larger scale")
+        issues += 1
+    head = f"{files} VectorForge file(s) in {folder}" + (f", style {os.path.relpath(st_path, folder)}" if st_path else
+                                                           ", no game_style.json found")
+    return [head] + (lines or ["no problems found"]), issues
 
 
 POST_KEYS = ("from", "flip_x", "reverse", "pingpong")
@@ -1256,6 +1440,7 @@ def lint(spec, pal, anims, frames_by_anim, raster):
         warns.append("palette: pure black #000000 used; use a very dark blue/purple (sweetie16 '0', forge 'ink')")
     if (255, 255, 255) in flat and not is_vfx:
         warns.append("palette: pure white #ffffff used; prefer an off-white (sweetie16 'c', forge 'wh')")
+    warns += lint_style(spec, flat, cw, ch)
     # edges: art cut by the cell
     moving = any(a.get("frames", 1) > 1 for a in anims.values())
     for an, frs in raster.items():
@@ -1451,6 +1636,10 @@ def render_layers(spec, pal, anims, sc, out_dir, frames_meta):
 def sheet_meta(spec, sc):
     meta = {"design": {"size": cell_size(spec), "scale": sc}, "svg": {"frames_dir": "svg"},
             "_spec_events": spec.get("events")}
+    if spec.get("_style"):
+        meta["style"] = style_name(spec["_style"])
+    if spec_role(spec):
+        meta["role"] = spec_role(spec)
     if spec.get("unity"):
         u = dict(spec["unity"])
         if "ppu" in u:
@@ -1662,6 +1851,10 @@ def main(argv=None):
     v.add_argument("--size", type=float, default=64)
     u = sub.add_parser("install-unity", help="copy the Unity importer and components into a project")
     u.add_argument("project")
+    au = sub.add_parser("audit", help="check a whole asset folder against the game style (world scale, sizes)")
+    au.add_argument("folder")
+    au.add_argument("--style", help="game_style.json (default: found in the folder or above)")
+    au.add_argument("--strict", action="store_true", help="exit with status 1 when problems are found")
     k = sub.add_parser("kit", help="build a chibi kit character spec")
     k.add_argument("out", nargs="?")
     k.add_argument("--preset")
@@ -1711,6 +1904,11 @@ def main(argv=None):
             print(vftrace.vectorize_to_spec(a.image, a.out, a.colors, a.size))
         elif a.cmd == "install-unity":
             _print(install_unity(a.project))
+        elif a.cmd == "audit":
+            report, n = audit(a.folder, a.style)
+            print("\n".join(report))
+            if n and a.strict:
+                return 1
         elif a.cmd == "kit":
             import vfkit
             if a.list:
