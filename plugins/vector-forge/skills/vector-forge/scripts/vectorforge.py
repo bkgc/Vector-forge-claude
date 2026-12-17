@@ -586,6 +586,24 @@ def load_spec(path):
     if isinstance(spec, dict):
         spec["_dir"] = os.path.dirname(os.path.abspath(path))
         apply_style(spec)
+        apply_target(spec)
+    return spec
+
+
+# ============================================================================= mobile / PC scale presets
+# "target": "mobile" or "pc" (in a spec or the game style). Vectors raster at any size, so the preset picks how
+# many pixels a sprite gets: plain specs without "scale" fit their longest side in max_side pixels, and the
+# unity block gets the platform's texture compression and sheet size limit (the spec's own values win).
+TARGETS = {
+    "mobile": {"max_side": 128, "unity": {"compression": "auto", "max_size": 2048}},
+    "pc": {"max_side": 256, "unity": {"compression": "none", "max_size": 4096}},
+}
+
+
+def apply_target(spec):
+    t = TARGETS.get(spec.get("target"))
+    if t:
+        spec["unity"] = dict(t["unity"], **(spec.get("unity") or {}))
     return spec
 
 
@@ -597,7 +615,7 @@ def load_spec(path):
 
 STYLE_FILE = "game_style.json"
 STYLE_KEYS = ("name", "palette", "unity", "outline", "scale", "drop_shadow", "margin", "max_colors", "sizes",
-              "light", "notes", "normal_map")
+              "light", "notes", "normal_map", "target")
 
 
 def find_style(spec_dir, explicit=None):
@@ -688,6 +706,8 @@ def apply_style(spec):
             spec[k] = st[k]
     if "normal_map" in st and "normal_map" not in spec and not (spec.get("ui") or spec.get("uikit")):
         spec["normal_map"] = st["normal_map"]
+    if "target" in st and "target" not in spec:
+        spec["target"] = st["target"]
     spec["_style"] = dict(st, _path=path)
     return spec
 
@@ -705,6 +725,71 @@ def style_palette_rgb(st):
     except SpecError:
         return None
     return {v[:3] for v in pal.values() if isinstance(v, tuple) and len(v) == 4 and v[3] > 0}
+
+
+COMPRESSIONS = ("none", "auto", "astc4", "astc6", "etc2", "rgba32")
+MOBILE_SIDE = 2048  # older phones refuse textures past this
+MOBILE_KEYS = ("compression", "max_size")
+
+
+def lint_mobile(spec, counts, PW, PH):
+    """Sheet size against the mobile texture limit, and the unity mobile keys. counts: {anim: frame count}."""
+    warns = []
+    u = spec.get("unity") or {}
+    comp = u.get("compression")
+    if comp is not None and comp not in COMPRESSIONS:
+        warns.append(f"unity.compression '{comp}' is not one of {', '.join(COMPRESSIONS)}")
+    ms = u.get("max_size")
+    if ms is not None and (not isinstance(ms, int) or ms < 32 or ms & (ms - 1)):
+        warns.append(f"unity.max_size {ms} should be a power of two of at least 32 (e.g. 1024, 2048)")
+        ms = None
+    if not counts:
+        return warns
+    cols = max(counts.values())
+    if ms and PW > ms:
+        warns.append(f"unity.max_size {ms} is smaller than one {PW}px frame")
+        return warns
+    per_row = max(1, ms // PW) if ms and cols * PW > ms else cols
+    rows = sum(-(-n // per_row) for n in counts.values())
+    sw, sh = min(cols, per_row) * PW, rows * PH
+    # sprites meant for phones (a mobile target or compression) are held to what older phones load;
+    # everything else to 4096, which desktop GPUs take and Unity imports without shrinking
+    mobile = spec.get("target") == "mobile" or (comp not in (None, "none") and spec.get("target") != "pc")
+    limit, what = (MOBILE_SIDE, "mobile") if mobile else (2 * MOBILE_SIDE, "texture")
+    if max(sw, sh) > limit:
+        hint = "set unity.max_size (or a \"target\") to wrap long animations onto more rows" \
+            if sw > limit and not ms else "split the animations over two specs or lower 'scale'"
+        warns.append(f"sheet is {sw}x{sh}px, over the {limit}px {what} limit: {hint}")
+    return warns
+
+
+def _json_stamps(out_dir):
+    return {f: os.path.getmtime(os.path.join(out_dir, f)) for f in os.listdir(out_dir) if f.endswith(".json")}
+
+
+def stamp_mobile(out_dir, before, spec):
+    """Generators write their own unity block; copy the spec's (or game style's) mobile import keys into
+    every VectorForge JSON this render wrote, so the Unity importer compresses those textures too."""
+    keys = {k: v for k, v in (spec.get("unity") or {}).items() if k in MOBILE_KEYS}
+    if not keys:
+        return
+    for f, t in _json_stamps(out_dir).items():
+        if before.get(f) == t:
+            continue
+        path = os.path.join(out_dir, f)
+        try:
+            with open(path, encoding="utf-8") as fh:
+                doc = json.load(fh)
+        except (OSError, ValueError):
+            continue
+        meta = doc.get("meta") if isinstance(doc, dict) else None
+        if not isinstance(meta, dict) or meta.get("app") != "VectorForge":
+            continue
+        u = meta.setdefault("unity", {})
+        for k, v in keys.items():
+            u.setdefault(k, v)
+        with open(path, "w", encoding="utf-8") as fh:
+            json.dump(doc, fh, indent=2)
 
 
 def lint_style(spec, flat, cw, ch):
@@ -848,7 +933,8 @@ def cell_size(spec):
 
 def default_scale(spec):
     cw, ch = cell_size(spec)
-    return max(0.25, round(256 / max(cw, ch), 3))
+    side = (TARGETS.get(spec.get("target")) or {}).get("max_side", 256)
+    return max(0.25, round(side / max(cw, ch), 3))
 
 
 def raster_scale(spec):
@@ -868,6 +954,8 @@ def validate(spec):
     name = spec.get("name")
     if not name or not all(c.isalnum() or c in "-_" for c in name):
         raise SpecError("'name' is required and may only use letters, digits, '-' and '_'")
+    if "target" in spec and spec["target"] not in TARGETS:
+        raise SpecError(f"'target' must be one of {', '.join(TARGETS)}")
     gb = generator_block(spec)
     if gb:
         return
@@ -1265,20 +1353,31 @@ def write_sheet(prefix, raster, anims, out_dir, PW, PH, meta_extra):
     spec_events = meta_extra.pop("_spec_events", None)
     want_normals = meta_extra.pop("_normal_map", _NORMALS[0])
     cols = max(len(f) for f in raster.values())
-    sheet = Image.new("RGBA", (cols * PW, len(raster) * PH), (0, 0, 0, 0))
+    # unity.max_size: long animations wrap onto extra rows so no side of the sheet passes the mobile limit
+    max_size = int(((meta_extra.get("unity") or {}).get("max_size")) or 0)
+    per_row = max(1, max_size // PW) if max_size and cols * PW > max_size else cols
+    rows_of = {an: -(-len(f) // per_row) for an, f in raster.items()}
+    cols = min(cols, per_row)
+    sheet = Image.new("RGBA", (cols * PW, sum(rows_of.values()) * PH), (0, 0, 0, 0))
     meta_frames, tags = [], []
     idx = 0
-    for r, (an, frames) in enumerate(raster.items()):
+    r = 0
+    for an, frames in raster.items():
         fps = anims[an].get("fps", 8)
         durs = anim_durations(anims[an])
         start = idx
         for c, fr in enumerate(frames):
-            sheet.paste(fr, (c * PW, r * PH))
-            meta_frames.append({"filename": f"{prefix}_{an}_{c}", "frame": {"x": c * PW, "y": r * PH, "w": PW, "h": PH},
+            x, y = (c % per_row) * PW, (r + c // per_row) * PH
+            sheet.paste(fr, (x, y))
+            meta_frames.append({"filename": f"{prefix}_{an}_{c}", "frame": {"x": x, "y": y, "w": PW, "h": PH},
                                 "duration": durs[c] if c < len(durs) else durs[-1]})
             idx += 1
-        tags.append({"name": an, "from": start, "to": idx - 1, "direction": "forward", "fps": fps,
-                     "loop": anims[an].get("loop", True), "row": r})
+        tag = {"name": an, "from": start, "to": idx - 1, "direction": "forward", "fps": fps,
+               "loop": anims[an].get("loop", True), "row": r}
+        if rows_of[an] > 1:
+            tag["rows"] = rows_of[an]
+        tags.append(tag)
+        r += rows_of[an]
     png = os.path.join(out_dir, f"{prefix}_sheet.png")
     sheet.save(png, optimize=True)
     meta = {"app": "VectorForge", "version": VERSION, "image": f"{prefix}_sheet.png",
@@ -1289,9 +1388,12 @@ def write_sheet(prefix, raster, anims, out_dir, PW, PH, meta_extra):
                                          or meta_extra.get("layer") == "shadow" or meta_extra.get("ui")):
         ppu_px = (meta_extra.get("design") or {}).get("scale") or meta_extra.get("scale")
         nsheet = Image.new("RGBA", sheet.size, (128, 128, 255, 0))
-        for r, (an, frames) in enumerate(raster.items()):
-            for c, fr in enumerate(frames):
-                nsheet.paste(vfgame.normal_map_hd(fr, ppu_px, want_normals), (c * PW, r * PH))
+        fi = 0
+        for frames in raster.values():
+            for fr in frames:
+                rect = meta_frames[fi]["frame"]
+                fi += 1
+                nsheet.paste(vfgame.normal_map_hd(fr, ppu_px, want_normals), (rect["x"], rect["y"]))
         nsheet.save(os.path.join(out_dir, f"{prefix}_sheet_normal.png"), optimize=True)
         meta["normal_map"] = f"{prefix}_sheet_normal.png"
     vfgame.enrich_sheet_meta(meta, raster, anims, spec_events, {an: anim_durations(anims[an]) for an in raster},
@@ -1472,6 +1574,8 @@ def lint(spec, pal, anims, frames_by_anim, raster):
     if (255, 255, 255) in flat and not is_vfx:
         warns.append("palette: pure white #ffffff used; prefer an off-white (sweetie16 'c', forge 'wh')")
     warns += lint_style(spec, flat, cw, ch)
+    PW, PH = cell_px(spec, sc)
+    warns += lint_mobile(spec, {an: len(frs) for an, frs in raster.items()}, PW, PH)
     # edges: art cut by the cell
     moving = any(a.get("frames", 1) > 1 for a in anims.values())
     for an, frs in raster.items():
@@ -1706,10 +1810,16 @@ def _render(spec, spec_path, out_dir, write_frames, zoom):
     os.makedirs(out_dir, exist_ok=True)
     gb = generator_block(spec)
     if gb:
-        return GENERATOR_BLOCKS[gb][1](spec, out_dir, zoom, HELPERS)
+        before = _json_stamps(out_dir)
+        res = GENERATOR_BLOCKS[gb][1](spec, out_dir, zoom, HELPERS)
+        stamp_mobile(out_dir, before, spec)
+        return res
     if spec.get("tileset"):
         import vfenv
-        return vfenv.render_tileset(spec, out_dir, zoom, HELPERS)
+        before = _json_stamps(out_dir)
+        res = vfenv.render_tileset(spec, out_dir, zoom, HELPERS)
+        stamp_mobile(out_dir, before, spec)
+        return res
     pal = build_palette(spec.get("palette"))
     anims = resolve_animations(spec)
     skip = set()
