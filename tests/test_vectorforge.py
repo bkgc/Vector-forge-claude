@@ -1123,6 +1123,63 @@ def golden_hashes():
     return out
 
 
+class Mobile(unittest.TestCase):
+    """unity.max_size wraps long animations, the mobile lint, target presets and keys reaching generator JSONs."""
+
+    def test_wrap_rows(self):
+        res, out = render_dict(spec(scale=1, style=False, unity={"ppu": 16, "max_size": 64},
+                                    animations={"walk": {"frames": 10, "fps": 8}, "idle": {"frames": 2, "fps": 4}}))
+        doc = read_json(res["json"])
+        meta = doc["meta"]
+        self.assertEqual(meta["size"], {"w": 64, "h": 64})  # 3 rows of walk + 1 of idle, 4 cells a row
+        walk, idle = meta["frameTags"]
+        self.assertEqual((walk["row"], walk["rows"], idle["row"]), (0, 3, 3))
+        self.assertNotIn("rows", idle)
+        self.assertEqual(len({(f["frame"]["x"], f["frame"]["y"]) for f in doc["frames"]}), 12)
+        self.assertEqual(doc["frames"][9]["frame"], {"x": 16, "y": 32, "w": 16, "h": 16})
+        self.assertEqual(meta["unity"]["max_size"], 64)
+        with Image.open(res["sheet"]) as im:
+            self.assertEqual(im.size, (64, 64))
+
+    def test_lint(self):
+        big = spec(size=[64, 64], scale=4, target="mobile", unity={"ppu": 64})
+        warns = vf.lint_mobile(big, {"run": 10}, 256, 256)
+        self.assertTrue(any("mobile limit" in w and "unity.max_size" in w for w in warns), warns)
+        ok = dict(big, unity={"ppu": 64, "max_size": 1024})
+        self.assertFalse(any("limit" in w for w in vf.lint_mobile(ok, {"run": 10}, 256, 256)))
+        pc = dict(big, target="pc")
+        self.assertFalse(any("limit" in w for w in vf.lint_mobile(pc, {"run": 12}, 256, 256)))  # 3072 px is fine on PC
+        self.assertTrue(any("4096px texture limit" in w for w in vf.lint_mobile(pc, {"run": 20}, 256, 256)))
+        bad = dict(big, unity={"compression": "dxt", "max_size": 1000})
+        warns = vf.lint_mobile(bad, {}, 256, 256)
+        self.assertTrue(any("compression 'dxt'" in w for w in warns), warns)
+        self.assertTrue(any("power of two" in w for w in warns), warns)
+
+    def test_target_presets(self):
+        tmp = tempfile.mkdtemp()
+        p = os.path.join(tmp, "m.json")
+        with open(p, "w", encoding="utf-8") as f:
+            json.dump(spec(size=[32, 16], target="mobile", style=False, unity={"ppu": 32, "max_size": 1024}), f)
+        s = vf.load_spec(p)
+        self.assertEqual(vf.cell_px(s), (128, 64))  # longest side in 128 px on mobile
+        self.assertEqual(s["unity"], {"compression": "auto", "max_size": 1024, "ppu": 32})  # spec values win
+        s = dict(s, target="pc")
+        self.assertEqual(vf.cell_px(s), (256, 128))
+        with self.assertRaises(vf.SpecError):
+            vf.validate(dict(s, target="console"))
+
+    def test_generator_json_gets_keys(self):
+        d = read_json(SKILL, "examples", "tileset_grass.json")
+        d["unity"] = dict(d.get("unity") or {}, compression="auto")
+        d["style"] = False
+        res, out = render_dict(d)
+        ours = [m for m in (read_json(out, fn).get("meta", {}) for fn in os.listdir(out) if fn.endswith(".json"))
+                if m.get("app") == "VectorForge"]
+        self.assertTrue(ours)
+        for m in ours:
+            self.assertEqual(m["unity"]["compression"], "auto")
+
+
 class Gallery(unittest.TestCase):
     def test_readme_gallery_is_complete(self):
         import re

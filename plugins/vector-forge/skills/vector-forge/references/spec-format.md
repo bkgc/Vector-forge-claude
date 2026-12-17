@@ -38,6 +38,7 @@ A spec is one JSON file. Coordinates are **design units** (fractions allowed), o
 | `effects` | `{"flash": true \| colour, "silhouette": true \| colour, "outline_only": true \| colour}` |
 | `layers` | `{"layer": ["part", ...]}`: those parts leave the base sheet and get their own synced sheet. A layer named `shadow` is exported the same way |
 | `unity` | `{"ppu": N, "pivot": [x, y]}`. `ppu` is in design units (multiplied by `scale` for the texture); `pivot` is normalised, `[0.5, 0]` = bottom centre |
+| `target` | `"mobile"` or `"pc"`: scale preset, see *Mobile and PC* |
 | `nine_slice` | `[left, top, right, bottom]` borders in design units |
 | `drop_shadow` | `{"color": "0@0.5", "offset": [0, 1]}`: a copy of the art drawn behind it |
 | `ui` | marks a UI element: `{"role": "button" \| "panel" \| "bar" \| "fill" \| "icon" \| "cursor" \| "banner", "reference_resolution": [w, h]}` |
@@ -213,6 +214,17 @@ Every frame of a character sheet gets `hurtbox: [x, y, w, h]` (cell pixels, top-
 A style file shared by every asset of a game. It is picked up automatically from the spec's folder or up to three folders above; `"style": "<path>"` names one, `"style": false` ignores it. Keys: `name`, `palette` (used by plain specs that set none; generators keep their own palettes), `unity` (merged under the spec's `unity`; its `ppu` also applies to actors and to `magic` when they set none), `outline`, `scale`, `drop_shadow`, `margin`, `max_colors` (the flat colour budget; gradients don't count), `sizes` (role → `[w, h]` cell in design units), `light` and `notes` (free text for the art direction). Spec values always win.
 
 `"role"` (top level, or `character.role`) names what a sprite is for (`player`, `enemy`, `npc`, `prop`, `icon`...). It goes into the sheet JSON (`meta.role`) with `meta.style`. Lint warns when the cell differs from `sizes[role]`, when flat colours exceed `max_colors`, or when a spec with its own palette uses flat colours outside the style palette. `vectorforge.py audit <folder> [--style file] [--strict]` checks every VectorForge JSON in a folder: one world scale for the whole game (`unity.ppu` divided by the raster scale, UI excluded), PPU and cell size against the style, and texture density (a sprite rendered at half the pixels per unit of another looks blurry next to it).
+
+## Mobile and PC
+
+`"target": "mobile"` or `"pc"` (in a spec or the game style) picks a resolution preset. Plain specs without `"scale"` fit their longest side in 128 px on mobile and 256 px on PC (256 px is also the default without a target). The preset also fills the `unity` block: mobile gets `"compression": "auto"` and `"max_size": 2048`, PC gets `"compression": "none"` and `"max_size": 4096`. A spec's own `scale` and `unity` values always win. Generators (actors, magic, UI kits, scenery, interiors) keep their own `scale` and take only the `unity` keys.
+
+The two `unity` keys can also be set by hand, in a spec or the game style, where they reach every generator's JSON too:
+
+- `"compression"`: `"none"` (default: uncompressed, your own platform overrides are left alone), `"auto"` (ASTC 4x4 for textures of 512 px or more, RGBA32 below), `"astc4"`, `"astc6"`, `"etc2"` or `"rgba32"`. The importer writes the Android and iOS overrides.
+- `"max_size"`: a power of two (e.g. `1024`, `2048`). Long animations wrap onto more rows of the PNG sheet so no side passes it; the tag keeps its first `row` and gets `"rows"`, and each frame keeps its own rect. The SVG atlas keeps one row per animation. Lint warns when a sheet passes 2048 px on a side without it for sprites meant for phones (`"target": "mobile"` or a `compression`), and 4096 px otherwise, and about unknown `compression` or `max_size` values.
+
+The importer always sets the texture's max size to the next power of two of the sheet (2048 at least), so Unity never shrinks a big sheet. *Tools → VectorForge → Build Game Sprite Atlases* packs every VectorForge texture into `Assets/VectorForgeAtlases/Characters`, `Environment`, `UI` and `VFX.spriteatlas` (Bilinear, padding 2, no rotation, 2048 max, the group's compression on Android and iOS); scrolling background layers and sheets over 2048 px stay unpacked. Running it again adds new sprites to the same atlases.
 
 ## Output JSON (`<name>_sheet.json`)
 

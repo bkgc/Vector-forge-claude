@@ -195,6 +195,8 @@ For spells, write a spec with a `"magic"` block; see `examples/magic_spells.json
 
 **Lit 2D**: when the game uses URP 2D lights (torches, spells, day and night), render with `--normals` or set `"normal_map": true` (in the game style for every asset); the importer wires the normal maps to the sprites.
 
+**Mobile**: for phone games put `"target": "mobile"` in the game style (or a spec): plain sprites render at a phone-friendly size, and the importer compresses with ASTC and keeps sheets under 2048 px. Use `"target": "pc"` for desktop games. Tell the user about *Tools → VectorForge → Build Game Sprite Atlases* once the art is in Unity.
+
 **Game style**: for a game with several assets, write one `game_style.json` at the root of its art folder (palette, `unity.ppu`, outline, `scale`, `max_colors`, `sizes` per role in design units) before drawing, give each spec a `"role"`, and run `python "<skill dir>/scripts/vectorforge.py" audit "<art folder>"` after a batch to catch a mixed world scale, wrong sizes and blurry low-density sheets. See `references/spec-format.md` (Game style).
 
 ## Engine import

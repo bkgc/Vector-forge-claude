@@ -61,7 +61,7 @@ namespace VectorForge.EditorTools
     [Serializable] internal class VFSize { public int w, h; }
     [Serializable] internal class VFFrame { public string filename; public VFRect frame; public int duration; public int[] hurtbox; public int[] hitbox; }
     [Serializable] internal class VFTag { public string name; public int from; public int to; public float fps; public bool loop; public int row; }
-    [Serializable] internal class VFUnity { public float ppu; public float[] pivot; }
+    [Serializable] internal class VFUnity { public float ppu; public float[] pivot; public string compression; public int max_size; }
     [Serializable] internal class VFUi { public int[] reference_resolution; public int grid; }
     [Serializable] internal class VFVfx { public string blend; public string layer; public bool phased; public string end_phase; public string[] elements; }
     [Serializable] internal class VFBackground { public float depth; public string role; public bool seamless; public float scroll; }
@@ -79,6 +79,7 @@ namespace VectorForge.EditorTools
         public VFAnimator animator; public VFEvent[] events;
         public string variant_of; public string layer_of; public string layer;
         public VFRuleTile[] rule_tiles;
+        public string kind; public string role;
         public VFAtlasAnim[] animations;
     }
     // looping prop animations inside an atlas (interiors: lamps, clocks, plants, curtains, TV, water)
@@ -116,7 +117,7 @@ namespace VectorForge.EditorTools
     public class VectorForgePostprocessor : AssetPostprocessor
     {
         // Bump when the import logic changes so Unity re-runs it.
-        public override uint GetVersion() => 12;
+        public override uint GetVersion() => 13;
 
         internal static VFInfo Identify(string assetPath)
         {
@@ -235,6 +236,8 @@ namespace VectorForge.EditorTools
             settings.spritePivot = info.Pivot;
             if (info.kind == VFKind.Single && info.HasBorder) settings.spriteBorder = info.Border;
             ti.SetTextureSettings(settings);
+
+            VectorForgeMobile.Apply(ti, info);
 
             if (info.kind == VFKind.Single) return;
             SliceSheet(ti, info);
@@ -537,6 +540,140 @@ namespace VectorForge.EditorTools
     //   <Hold> (bool)      looping holds (Stun, Block): stay while true
     //   Dead (bool)        death from Any State; nothing interrupts it until Dead is false again
     // VectorForgeCharacter (Runtime/) drives these parameters and receives the clips' gameplay events.
+    // ---------- mobile import settings (unity.compression / unity.max_size in the JSON, or the game style)
+    internal static class VectorForgeMobile
+    {
+        internal static readonly string[] Platforms = { "Android", "iPhone" };
+
+        internal static int NextPow2(int v) { int p = 32; while (p < v && p < 16384) p <<= 1; return p; }
+
+        // null = leave the platform alone (no override written)
+        internal static TextureImporterFormat? Format(string mode, int side)
+        {
+            switch (mode)
+            {
+                case "auto": return side >= 512 ? TextureImporterFormat.ASTC_4x4 : TextureImporterFormat.RGBA32;
+                case "astc4": return TextureImporterFormat.ASTC_4x4;
+                case "astc6": return TextureImporterFormat.ASTC_6x6;
+                case "etc2": return TextureImporterFormat.ETC2_RGBA8;
+                case "rgba32": return TextureImporterFormat.RGBA32;
+                default: return null;
+            }
+        }
+
+        internal static void Apply(TextureImporter ti, VFInfo info)
+        {
+            VFMeta m = info.doc.meta;
+            int side = m.size != null ? Math.Max(m.size.w, m.size.h) : 0;
+            // never let Unity's default 2048 cap shrink a big sheet: the JSON frame rects are in full-size pixels
+            int fit = side > 0 ? Mathf.Clamp(NextPow2(side), 2048, 16384) : 2048;
+            ti.maxTextureSize = fit;
+            string mode = m.unity != null ? m.unity.compression : null;
+            if (string.IsNullOrEmpty(mode) || mode == "none") return; // keep the user's own platform overrides
+            TextureImporterFormat? fmt = Format(mode, side);
+            if (fmt == null) { Debug.LogWarning($"VectorForge: unknown unity.compression '{mode}' in {info.jsonPath}"); return; }
+            foreach (string platform in Platforms)
+            {
+                TextureImporterPlatformSettings ps = ti.GetPlatformTextureSettings(platform);
+                ps.overridden = true;
+                ps.maxTextureSize = fit;
+                ps.format = fmt.Value;
+                ps.textureCompression = fmt.Value == TextureImporterFormat.RGBA32
+                    ? TextureImporterCompression.Uncompressed : TextureImporterCompression.CompressedHQ;
+                ps.compressionQuality = 100;
+                ti.SetPlatformTextureSettings(ps);
+            }
+        }
+
+        internal static string Category(VFInfo info)
+        {
+            VFMeta m = info.doc.meta;
+            string role = m.role ?? "";
+            string kind = m.kind ?? "";
+            // JsonUtility fills missing blocks with empty objects, so test their contents, not null
+            bool ui = m.ui != null && m.ui.reference_resolution != null && m.ui.reference_resolution.Length > 0;
+            if (ui || kind == "ui_kit" || role == "ui" || (m.unity_border_LBRT != null && m.unity_border_LBRT.Length == 4))
+                return "UI";
+            bool vfx = m.vfx != null && (!string.IsNullOrEmpty(m.vfx.blend) || !string.IsNullOrEmpty(m.vfx.layer));
+            if (vfx || role == "vfx") return "VFX";
+            if (info.kind == VFKind.Tileset || kind.EndsWith("_atlas", StringComparison.Ordinal) || role == "background"
+                || (m.background != null && !string.IsNullOrEmpty(m.background.role)))
+                return "Environment";
+            return "Characters";
+        }
+
+        [MenuItem("Tools/VectorForge/Build Game Sprite Atlases (Characters, Environment, UI, VFX)")]
+        static void BuildGameAtlases()
+        {
+            const string root = "Assets/VectorForgeAtlases";
+            const int atlasMax = 2048; // the safe size on every phone
+            var groups = new Dictionary<string, List<UnityEngine.Object>>();
+            var modes = new Dictionary<string, string>();
+            int skipped = 0;
+            foreach (string guid in AssetDatabase.FindAssets("t:Texture2D"))
+            {
+                string p = AssetDatabase.GUIDToAssetPath(guid);
+                if (p.StartsWith(root + "/", StringComparison.Ordinal)) continue;
+                VFInfo info = VectorForgePostprocessor.Identify(p);
+                if (info == null) continue;
+                VFMeta m = info.doc.meta;
+                bool repeat = m.background != null && m.background.seamless && m.background.role != "prop";
+                int side = m.size != null ? Math.Max(m.size.w, m.size.h) : 0;
+                if (repeat || side > atlasMax) { skipped++; continue; } // scrolling layers and huge sheets stay as they are
+                string cat = Category(info);
+                if (!groups.TryGetValue(cat, out var list)) groups[cat] = list = new List<UnityEngine.Object>();
+                list.Add(AssetDatabase.LoadAssetAtPath<Texture2D>(p));
+                if (m.unity != null && !string.IsNullOrEmpty(m.unity.compression) && !modes.ContainsKey(cat))
+                    modes[cat] = m.unity.compression;
+            }
+            if (groups.Count == 0)
+            {
+                EditorUtility.DisplayDialog("VectorForge", "No VectorForge sprites found in the project.", "OK");
+                return;
+            }
+            if (!AssetDatabase.IsValidFolder(root)) AssetDatabase.CreateFolder("Assets", "VectorForgeAtlases");
+            var made = new List<string>();
+            foreach (var kv in groups)
+            {
+                string path = $"{root}/{kv.Key}.spriteatlas";
+                var atlas = AssetDatabase.LoadAssetAtPath<UnityEngine.U2D.SpriteAtlas>(path);
+                bool fresh = atlas == null;
+                if (fresh) atlas = new UnityEngine.U2D.SpriteAtlas();
+                UnityEditor.U2D.SpriteAtlasExtensions.SetIncludeInBuild(atlas, true);
+                UnityEditor.U2D.SpriteAtlasExtensions.SetPackingSettings(atlas, new UnityEditor.U2D.SpriteAtlasPackingSettings
+                {
+                    enableRotation = false, enableTightPacking = false, padding = 2, blockOffset = 1,
+                });
+                UnityEditor.U2D.SpriteAtlasExtensions.SetTextureSettings(atlas, new UnityEditor.U2D.SpriteAtlasTextureSettings
+                {
+                    filterMode = FilterMode.Bilinear, generateMipMaps = false, sRGB = true, readable = false,
+                });
+                UnityEditor.U2D.SpriteAtlasExtensions.SetPlatformSettings(atlas, new TextureImporterPlatformSettings
+                {
+                    name = "DefaultTexturePlatform", textureCompression = TextureImporterCompression.Uncompressed,
+                    maxTextureSize = atlasMax, format = TextureImporterFormat.Automatic,
+                });
+                modes.TryGetValue(kv.Key, out string mode);
+                TextureImporterFormat? fmt = Format(mode, atlasMax);
+                if (fmt != null)
+                    foreach (string platform in Platforms)
+                        UnityEditor.U2D.SpriteAtlasExtensions.SetPlatformSettings(atlas, new TextureImporterPlatformSettings
+                        {
+                            name = platform, overridden = true, maxTextureSize = atlasMax, format = fmt.Value,
+                            textureCompression = TextureImporterCompression.CompressedHQ, compressionQuality = 100,
+                        });
+                var have = new HashSet<UnityEngine.Object>(UnityEditor.U2D.SpriteAtlasExtensions.GetPackables(atlas));
+                UnityEditor.U2D.SpriteAtlasExtensions.Add(atlas, kv.Value.Where(o => o != null && !have.Contains(o)).ToArray());
+                if (fresh) AssetDatabase.CreateAsset(atlas, path);
+                else EditorUtility.SetDirty(atlas);
+                made.Add($"{kv.Key} ({kv.Value.Count})");
+            }
+            AssetDatabase.SaveAssets();
+            Debug.Log($"VectorForge: game atlases in {root}: {string.Join(", ", made)}" +
+                      (skipped > 0 ? $"; {skipped} scrolling layer(s) or sheet(s) over {atlasMax}px left unpacked" : ""));
+        }
+    }
+
     internal static class VectorForgeGameAnimator
     {
         internal static bool Build(AnimatorController ctrl, VFInfo info, Dictionary<string, AnimationClip> clipByTag)
