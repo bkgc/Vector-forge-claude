@@ -325,3 +325,102 @@ def enrich_sheet_meta(meta, rendered, anims, spec_events=None, durations=None, f
         for fr, box in zip(frames, frame_boxes(rendered, meta["events"])):
             fr.update(box)
     return meta
+
+
+# ----------------------------------------------------------------------------- normal maps
+# Lit-sprite normal maps for URP 2D lights (Unity: the sprite's _NormalMap secondary texture).
+# Height = distance from the silhouette edge (a soft bevel, capped at `bevel` px) plus a little of the
+# colour's brightness (so ramps and highlights read as relief), then Sobel slopes. Pixel art keeps its
+# pixel grid: one normal per art pixel, flat (128, 128, 255) outside the sprite.
+
+def _edge_distance(alpha, bevel, open_border=False):
+    """Steps from the transparent edge, capped at `bevel`. open_border: the image border is not an edge
+    (tiles that repeat, so a tiled floor gets no bevel seams)."""
+    from PIL import Image as _I, ImageFilter
+    m = alpha.point(lambda v: 255 if v >= 128 else 0)
+    w, h = m.size
+    p = bevel + 1
+    pad = _I.new("L", (w + 2 * p, h + 2 * p), 255 if open_border else 0)
+    pad.paste(m, (p, p))
+    dist = [[0] * w for _ in range(h)]
+    cur = pad
+    for step in range(1, bevel + 1):
+        px = cur.load()
+        for y in range(h):
+            row = dist[y]
+            for x in range(w):
+                if px[x + p, y + p]:
+                    row[x] = step
+        cur = cur.filter(ImageFilter.MinFilter(3))
+    return dist
+
+
+def normal_map(img, bevel=3, relief=0.35, strength=1.6, open_border=False):
+    """RGBA normal map of `img` (same size)."""
+    from PIL import Image as _I
+    w, h = img.size
+    a = img.getchannel("A")
+    dist = _edge_distance(a, bevel, open_border)
+    src = img.load()
+    hgt = [[0.0] * w for _ in range(h)]
+    for y in range(h):
+        for x in range(w):
+            r, g, b, al = src[x, y]
+            if al < 128:
+                continue
+            lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255.0
+            hgt[y][x] = (1 - relief) * dist[y][x] / bevel + relief * lum
+
+    def H(x, y):
+        if open_border:
+            x, y = min(max(x, 0), w - 1), min(max(y, 0), h - 1)
+        if 0 <= x < w and 0 <= y < h:
+            return hgt[y][x]
+        return 0.0
+    out = _I.new("RGBA", (w, h), (128, 128, 255, 0))
+    op = out.load()
+    for y in range(h):
+        for x in range(w):
+            al = src[x, y][3]
+            if al < 128:
+                continue
+            dx = (H(x + 1, y - 1) + 2 * H(x + 1, y) + H(x + 1, y + 1)) - (H(x - 1, y - 1) + 2 * H(x - 1, y) + H(x - 1, y + 1))
+            dr = (H(x - 1, y + 1) + 2 * H(x, y + 1) + H(x + 1, y + 1)) - (H(x - 1, y - 1) + 2 * H(x, y - 1) + H(x + 1, y - 1))
+            nx, ny, nz = -dx * strength / 4, dr * strength / 4, 1.0  # image rows go down, normal y goes up
+            ln = (nx * nx + ny * ny + nz * nz) ** 0.5
+            op[x, y] = (int(round((nx / ln * 0.5 + 0.5) * 255)), int(round((ny / ln * 0.5 + 0.5) * 255)),
+                        int(round((nz / ln * 0.5 + 0.5) * 255)), al)
+    return out
+
+
+def normal_map_hd(img, px_per_unit=None, opts=None, open_border=False):
+    """Normal map for anti-aliased vector art at any resolution: the relief is worked out at about two pixels
+    per design unit (so `bevel` is in design units and a 4K sheet costs the same as a small one), then scaled
+    up smoothly and cut to the art's own alpha."""
+    from PIL import Image as _I
+    opts = dict(opts or {})
+    bevel = float(opts.pop("bevel", 3))
+    w, h = img.size
+    if not px_per_unit:  # unknown design scale: work at about 64 px on the long side
+        px_per_unit = max(w, h) / 32.0
+    work = min(float(px_per_unit), 2.0)
+    f = float(px_per_unit) / work
+    small = img.resize((max(1, round(w / f)), max(1, round(h / f))), _I.BOX) if f > 1 else img
+    nm = normal_map(small, bevel=max(1, int(round(bevel * work))), open_border=open_border, **opts)
+    rgb = nm.convert("RGB")  # transparent texels keep the flat normal, so filtering never darkens edges
+    if rgb.size != (w, h):
+        rgb = rgb.resize((w, h), _I.BILINEAR)
+    out = rgb.convert("RGBA")
+    out.putalpha(img.getchannel("A"))
+    return out
+
+
+def normal_atlas(size, placements, opts=None, px_per_unit=1):
+    """Normal map for an atlas: each piece on its own (so neighbours do not bevel into each other).
+    placements: (image as placed in the atlas, (x, y) in atlas px, tile) ; tiles that fill their cell get no
+    bevel on the border, so repeated floors and walls stay seamless."""
+    from PIL import Image as _I
+    out = _I.new("RGBA", size, (128, 128, 255, 0))
+    for img, (x, y), tile in placements:
+        out.paste(normal_map_hd(img, px_per_unit, opts, open_border=tile), (x, y))
+    return out

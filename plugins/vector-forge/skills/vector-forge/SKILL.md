@@ -193,6 +193,8 @@ For spells, write a spec with a `"magic"` block; see `examples/magic_spells.json
 - A part can also trace on the fly: `"image": {"path": "assets/ref.png", "box": [x0, y0, x1, y1], "colors": 8}` (`imported_orb.json`). Add `"pixel_art": true` to keep hard pixel corners.
 - Traced shapes are a starting point: clean the main contours by hand for hero assets.
 
+**Lit 2D**: when the game uses URP 2D lights (torches, spells, day and night), render with `--normals` or set `"normal_map": true` (in the game style for every asset); the importer wires the normal maps to the sprites.
+
 **Game style**: for a game with several assets, write one `game_style.json` at the root of its art folder (palette, `unity.ppu`, outline, `scale`, `max_colors`, `sizes` per role in design units) before drawing, give each spec a `"role"`, and run `python "<skill dir>/scripts/vectorforge.py" audit "<art folder>"` after a batch to catch a mixed world scale, wrong sizes and blurry low-density sheets. See `references/spec-format.md` (Game style).
 
 ## Engine import

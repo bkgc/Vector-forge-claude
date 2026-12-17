@@ -1235,6 +1235,10 @@ def render_interior(spec, out_dir, zoom, H):
             rule_tiles.append(rt)
         a_png = os.path.join(out_dir, f"{pre}_atlas.png")
         atlas.save(a_png)
+        if H.normal_map() is not None:  # lit 2D: floors and walls stay seamless, furniture is bevelled
+            vfgame.normal_atlas(atlas.size, [(prop_cache[(p.name, fi, k)], (pos[sn][0] * TS, pos[sn][1] * TS),
+                                              p.group != "props") for sn, p, fi in entries],
+                                H.normal_map(), k).save(os.path.join(out_dir, f"{pre}_atlas_normal.png"))
         with open(os.path.join(out_dir, f"{pre}_atlas.json"), "w", encoding="utf-8") as f:
             json.dump({"sprites": sprites,
                        "meta": {"app": "VectorForge", "version": H.VERSION, "kind": "interior_atlas",

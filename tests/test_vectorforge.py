@@ -29,7 +29,7 @@ import vfscene  # noqa: E402
 import vfactor  # noqa: E402
 import vfui  # noqa: E402
 import vfmagic  # noqa: E402
-from PIL import Image  # noqa: E402
+from PIL import Image, ImageDraw  # noqa: E402
 
 EXAMPLES = sorted(glob.glob(os.path.join(SKILL, "examples", "*.json")))
 GOLDEN = os.path.join(os.path.dirname(os.path.abspath(__file__)), "golden.json")
@@ -1059,6 +1059,53 @@ class Style(unittest.TestCase):
         self.assertIn("texture density", text)
         self.assertGreaterEqual(n, 4)
         self.assertEqual(vf.main(["audit", os.path.join(self.tmp, "out"), "--strict"]), 1)
+
+
+class Normals(unittest.TestCase):
+    """Normal maps for URP 2D lights."""
+
+    @classmethod
+    def setUpClass(cls):
+        import vfgame
+        cls.g = vfgame
+
+    def test_dome_points_outwards(self):
+        img = Image.new("RGBA", (128, 128))
+        ImageDraw.Draw(img).ellipse((16, 16, 112, 112), fill=(120, 120, 120, 255))
+        n = self.g.normal_map_hd(img, 4)
+        self.assertGreater(n.getpixel((108, 64))[0], 140)   # right edge leans right
+        self.assertLess(n.getpixel((20, 64))[0], 116)       # left edge leans left
+        self.assertGreater(n.getpixel((64, 20))[1], 140)    # top edge leans up (green up)
+        self.assertEqual(n.getpixel((0, 0)), (128, 128, 255, 0))  # transparent outside, flat normal
+        c = n.getpixel((64, 64))
+        self.assertTrue(abs(c[0] - 128) <= 2 and abs(c[1] - 128) <= 2 and c[2] > 250)
+
+    def test_tiles_are_seamless(self):
+        n = self.g.normal_map_hd(Image.new("RGBA", (64, 64), (100, 100, 100, 255)), 4, open_border=True)
+        self.assertEqual({px[:3] for px in n.getdata()}, {(128, 128, 255)})
+
+    def test_sheet_and_flag(self):
+        p = os.path.join(SKILL, "examples", "kit_knight.json")
+        out = os.path.join(tempfile.mkdtemp(), "k")
+        res = vf.render(p, out, normals=True)
+        meta = read_json(res["json"])["meta"]
+        with Image.open(os.path.join(out, meta["normal_map"])) as a, Image.open(res["sheet"]) as b:
+            self.assertEqual(a.size, b.size)
+        self.assertFalse(any(fn.endswith("_normal.png") and ("flash" in fn or "silhouette" in fn)
+                             for fn in os.listdir(out)))
+        res, out = render_dict(read_json(SKILL, "examples", "slime.json"))
+        self.assertFalse(any(fn.endswith("_normal.png") for fn in os.listdir(out)))
+
+    def test_interior_atlas(self):
+        res, out = render_dict(dict(read_json(SKILL, "examples", "interior_home.json"), normal_map=True))
+        a = res["atlas"][0]
+        with Image.open(a[:-4] + "_normal.png") as n, Image.open(a) as b:
+            self.assertEqual(n.size, b.size)
+
+    def test_bad_options(self):
+        with self.assertRaises(vc.SpecError):
+            vf.normal_opts({"normal_map": {"bevel": 20}})
+        self.assertEqual(vf.normal_opts({"normal_map": True}), {})
 
 
 def golden_hashes():
