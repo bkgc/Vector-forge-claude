@@ -195,6 +195,10 @@ Character sheets (any sheet with an `idle` or `stand` animation plus other actio
 
 Animation names decide the Animator role: `idle`, `walk`, `run` (and `stand`, `move`, `sprint`) are locomotion driven by `Speed`; a direction suffix (`_down`, `_up`, `_left`, `_right`, `_side`, diagonals, `N`/`S`/`E`/`W`) groups clips into one state per action; looping actions become bools (`Stun`, `Block`); non-looping ones become triggers (`Attack`, `HeavyAttack`); and `death` / `die` becomes the `Dead` bool.
 
+### Hurtboxes, hitboxes and footprints
+
+Every frame of a character sheet gets `hurtbox: [x, y, w, h]` (cell pixels, top-left origin): the body without thin parts such as weapons, ears or smears. It stays the body of the animation's first frame during attacks and follows each frame in locomotion, jumps and deaths. Frames from each `strike` event (and the next one) get `hitbox`: the opaque pixels past the body's front edge, or an area half the body's size just ahead of it. Floor props in interior atlases get `footprint`, the bottom band of the sprite in its pixels, which the Unity importer turns into the physics shape.
+
 ## Recolours and effects
 
 - `recolors` re-renders the sprite with palette keys swapped, so gradients, `shade` and `gloss` built from those keys follow. `#hex` entries are swapped after drawing.

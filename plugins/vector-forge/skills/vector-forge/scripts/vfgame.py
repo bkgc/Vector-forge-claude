@@ -200,8 +200,120 @@ def is_character_sheet(meta):
     return not any(meta.get(k) for k in SKIP_META)
 
 
-def enrich_sheet_meta(meta, rendered, anims, spec_events=None, durations=None):
-    """Add meta.animator and meta.events to a character sheet's meta (in place)."""
+# ----------------------------------------------------------------------------- hurtboxes and hitboxes
+# Boxes are [x, y, w, h] in cell pixels, top-left origin, like frames[].frame.
+
+def _mask_counts(img):
+    a = img.getchannel("A").point(lambda v: 1 if v >= 128 else 0)
+    w, h = img.size
+    px = a.load()
+    cols = [0] * w
+    rows = [0] * h
+    for y in range(h):
+        for x in range(w):
+            if px[x, y]:
+                cols[x] += 1
+                rows[y] += 1
+    return cols, rows, px
+
+
+def hurtbox(img, core=0.35):
+    """The body: opaque columns and rows trimmed of thin parts (weapons, ears, tails, smears)."""
+    cols, rows, _ = _mask_counts(img)
+    if not any(cols):
+        return None
+
+    def span(counts):
+        lim = max(counts) * core
+        idx = [i for i, c in enumerate(counts) if c >= lim and c > 0]
+        return idx[0], idx[-1]
+    x0, x1 = span(cols)
+    y0, y1 = span(rows)
+    return [x0, y0, x1 - x0 + 1, y1 - y0 + 1]
+
+
+def _facing(tag):
+    _, d = split_dir(tag)
+    return DIR_VECTORS.get(d, (1.0, 0.0)) if d else (1.0, 0.0)
+
+
+def hitbox(img, body, facing, min_px=2):
+    """Attack area on a strike frame: opaque pixels past the body's front edge, or a box just ahead of it."""
+    w, h = img.size
+    bx, by, bw, bh = body
+    fx, fy = facing
+    _, _, px = _mask_counts(img)
+
+    def ahead(x, y):
+        hx = (fx > 0.3 and x >= bx + bw) or (fx < -0.3 and x < bx)
+        vy = (fy > 0.3 and y < by) or (fy < -0.3 and y >= by + bh)  # facing up = towards smaller image y
+        return hx or vy
+    xs, ys = [], []
+    for y in range(h):
+        for x in range(w):
+            if px[x, y] and ahead(x, y):
+                xs.append(x)
+                ys.append(y)
+    # a box half the body's size just ahead of it: punches and bites that stay inside the outline, and
+    # top-down swings that only peek past the body
+    rw, rh = max(2, bw // 2), max(2, bh // 2)
+    cx = bx + bw / 2 + fx * (bw / 2 + rw / 2)
+    cy = by + bh / 2 - fy * (bh / 2 + rh / 2)
+    ax0 = int(round(min(max(cx - rw / 2, 0), w - rw)))
+    ay0 = int(round(min(max(cy - rh / 2, 0), h - rh)))
+    if len(xs) < min_px:
+        return [ax0, ay0, rw, rh]
+    x0, x1, y0, y1 = min(xs), max(xs), min(ys), max(ys)
+    if (x1 - x0 + 1) * (y1 - y0 + 1) * 10 < bw * bh:
+        x0, y0 = min(x0, ax0), min(y0, ay0)
+        x1, y1 = max(x1, ax0 + rw - 1), max(y1, ay0 + rh - 1)
+    return [x0, y0, x1 - x0 + 1, y1 - y0 + 1]
+
+
+def frame_boxes(rendered, events, active=2):
+    """Per frame {'hurtbox', 'hitbox'?}. The hurtbox stays the body of the animation's first frame (games keep
+    it steady so a sword swing or a smear does not grow it); it follows each frame only for locomotion, death and
+    knockdowns, where the body really moves. Hitboxes cover each strike frame and the next active-1 frames."""
+    strikes = {}
+    for e in events:
+        if e["name"] == "strike":
+            strikes.setdefault(e["tag"], []).append(e["frame"])
+    out = []
+    for tag, frames in rendered.items():
+        live = set()
+        for f in strikes.get(tag, []):
+            live.update(range(f, min(f + active, len(frames))))
+        facing = _facing(tag)
+        base, _ = split_dir(tag)
+        follow = base in LOCOMOTION or _word_in(base, DEATH_WORDS) or _word_in(base, ("jump", "fall", "knock", "dash", "roll"))
+        ref = hurtbox(frames[0]) if frames else None
+        for i, img in enumerate(frames):
+            box = {}
+            body = hurtbox(img) if (follow or ref is None) else ref
+            if body:
+                box["hurtbox"] = body
+                if i in live:
+                    box["hitbox"] = hitbox(img, body, facing)
+            out.append(box)
+    return out
+
+
+def footprint(img, depth=0.3):
+    """Collision base of a prop seen from 3/4 top-down: the bottom band of its opaque area."""
+    bb = img.getchannel("A").point(lambda v: 255 if v >= 128 else 0).getbbox()
+    if bb is None:
+        return None
+    x0, y0, x1, y1 = bb
+    hgt = max(1, int(round((y1 - y0) * depth)))
+    band = img.crop((x0, y1 - hgt, x1, y1)).getchannel("A").point(lambda v: 255 if v >= 128 else 0).getbbox()
+    if band is None:
+        return [x0, y1 - hgt, x1 - x0, hgt]
+    return [x0 + band[0], y1 - hgt, band[2] - band[0], hgt]
+
+
+def enrich_sheet_meta(meta, rendered, anims, spec_events=None, durations=None, frames=None):
+    """Add meta.animator and meta.events to a character sheet's meta (in place), and per-frame hurtbox /
+    hitbox to `frames` (the sheet JSON's frame list, same order as `rendered`)."""
     if not is_character_sheet(meta):
         return meta
     am = animator_meta(meta.get("frameTags", []))
@@ -209,4 +321,7 @@ def enrich_sheet_meta(meta, rendered, anims, spec_events=None, durations=None):
         return meta
     meta["animator"] = am
     meta["events"] = collect_events(meta, rendered, anims, spec_events, durations)
+    if frames is not None:
+        for fr, box in zip(frames, frame_boxes(rendered, meta["events"])):
+            fr.update(box)
     return meta

@@ -26,6 +26,7 @@ import random
 from PIL import Image, ImageDraw, ImageFont
 
 import vfcore as vc
+import vfgame  # collision footprints
 
 VF = None  # the vectorforge module, set by register()
 T = 16     # design tile size; exports are T * export_scale pixels per tile
@@ -1216,6 +1217,9 @@ def render_interior(spec, out_dir, zoom, H):
             if p.group == "props":
                 ent["kind"] = p.set
                 ent["place"] = PROPS[p.set][2]
+                fp = vfgame.footprint(img) if PROPS[p.set][2] == "floor" and p.set != "rug" else None
+                if fp:  # collision base (top-left, sprite pixels): the Unity importer makes it the physics shape
+                    ent["footprint"] = fp
                 if len(p.frames) > 1:
                     ent["frame"] = fi
             sprites.append(ent)
