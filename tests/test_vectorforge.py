@@ -1003,6 +1003,64 @@ class Game(unittest.TestCase):
             self.assertNotIn("animator", meta, ex)
 
 
+class Style(unittest.TestCase):
+    """game_style.json: shared palette, PPU, sizes and colour budget, style lint and the folder audit."""
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        st = {"name": "g", "palette": "sweetie16", "unity": {"ppu": 16}, "max_colors": 1, "sizes": {"enemy": [32, 32]}}
+        with open(os.path.join(self.tmp, "game_style.json"), "w", encoding="utf-8") as f:
+            json.dump(st, f)
+        os.makedirs(os.path.join(self.tmp, "art"))
+
+    def tearDown(self):
+        import shutil
+        shutil.rmtree(self.tmp)
+
+    def write(self, sp, name="s"):
+        sp = dict(sp, name=name)
+        p = os.path.join(self.tmp, "art", name + ".json")
+        with open(p, "w", encoding="utf-8") as f:
+            json.dump(sp, f)
+        return p
+
+    def test_found_and_merged(self):
+        s = vf.load_spec(self.write(spec(role="enemy")))
+        self.assertEqual(s["unity"]["ppu"], 16)
+        self.assertEqual(s["palette"], "sweetie16")
+        self.assertNotIn("_style", vf.load_spec(self.write(spec(style=False), "b")))
+        self.assertEqual(vf.load_spec(self.write(spec(unity={"ppu": 32}), "c"))["unity"]["ppu"], 32)  # spec wins
+
+    def test_lint_and_meta(self):
+        res = vf.render(self.write(spec(role="enemy", parts=[
+            {"id": "a", "shapes": [{"type": "rect", "box": [2, 2, 8, 8], "fill": "8"},
+                                   {"type": "rect", "box": [8, 8, 14, 14], "fill": "3"}]}])),
+            os.path.join(self.tmp, "out"))
+        text = " | ".join(res["lint"])
+        self.assertIn("enemy cells are 32x32 units", text)
+        self.assertIn("the game's budget is 1", text)
+        meta = read_json(res["json"])["meta"]
+        self.assertEqual((meta["style"], meta["role"]), ("g", "enemy"))
+
+    def test_unknown_key(self):
+        with open(os.path.join(self.tmp, "game_style.json"), "w", encoding="utf-8") as f:
+            json.dump({"pallete": "x"}, f)
+        with self.assertRaises(vc.SpecError):
+            vf.load_spec(self.write(spec()))
+
+    def test_audit(self):
+        vf.render(self.write(spec(role="enemy", scale=8)), os.path.join(self.tmp, "out", "a"))
+        vf.render(self.write(spec(unity={"ppu": 32}, scale=2), "b"), os.path.join(self.tmp, "out", "b"))
+        report, n = vf.audit(os.path.join(self.tmp, "out"), os.path.join(self.tmp, "game_style.json"))
+        text = "\n".join(report)
+        self.assertIn("mixed world scale", text)
+        self.assertIn("32 design units per Unity unit, the game uses 16", text)
+        self.assertIn("enemy cells are 16x16 units, the game uses 32x32", text)
+        self.assertIn("texture density", text)
+        self.assertGreaterEqual(n, 4)
+        self.assertEqual(vf.main(["audit", os.path.join(self.tmp, "out"), "--strict"]), 1)
+
+
 def golden_hashes():
     out = {}
     tmp = tempfile.mkdtemp()

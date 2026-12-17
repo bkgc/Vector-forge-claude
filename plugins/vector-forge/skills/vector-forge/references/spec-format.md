@@ -204,6 +204,12 @@ Every frame of a character sheet gets `hurtbox: [x, y, w, h]` (cell pixels, top-
 - `recolors` re-renders the sprite with palette keys swapped, so gradients, `shade` and `gloss` built from those keys follow. `#hex` entries are swapped after drawing.
 - `effects.flash` (white by default) and `silhouette` (very dark by default) fill the sprite with one colour; `outline_only` draws only contours. Each writes `<name>_<effect>_sheet.*` cell for cell with the base sheet.
 
+## Game style (`game_style.json`)
+
+A style file shared by every asset of a game. It is picked up automatically from the spec's folder or up to three folders above; `"style": "<path>"` names one, `"style": false` ignores it. Keys: `name`, `palette` (used by plain specs that set none; generators keep their own palettes), `unity` (merged under the spec's `unity`; its `ppu` also applies to actors and to `magic` when they set none), `outline`, `scale`, `drop_shadow`, `margin`, `max_colors` (the flat colour budget; gradients don't count), `sizes` (role → `[w, h]` cell in design units), `light` and `notes` (free text for the art direction). Spec values always win.
+
+`"role"` (top level, or `character.role`) names what a sprite is for (`player`, `enemy`, `npc`, `prop`, `icon`...). It goes into the sheet JSON (`meta.role`) with `meta.style`. Lint warns when the cell differs from `sizes[role]`, when flat colours exceed `max_colors`, or when a spec with its own palette uses flat colours outside the style palette. `vectorforge.py audit <folder> [--style file] [--strict]` checks every VectorForge JSON in a folder: one world scale for the whole game (`unity.ppu` divided by the raster scale, UI excluded), PPU and cell size against the style, and texture density (a sprite rendered at half the pixels per unit of another looks blurry next to it).
+
 ## Output JSON (`<name>_sheet.json`)
 
 Aseprite-style: `frames` (array of `{filename, frame: {x, y, w, h}, duration}`), `meta.frameTags` (`{name, from, to, direction, loop}`), `meta.size`, `meta.cell` (cell size in pixels), `meta.app: "VectorForge"`, `meta.design` (cell in design units and the scale), `meta.svg` (folder of the per-frame SVGs), `meta.unity` (`ppu` already multiplied by `scale`, `pivot`), and for 9-slice `meta.unity_border_LBRT` and `meta.godot_patch_margins` in pixels.

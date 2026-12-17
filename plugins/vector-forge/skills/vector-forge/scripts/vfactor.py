@@ -1906,7 +1906,7 @@ def render_actor_sheets(A, out_dir, H, sc, export_scales, gif_zoom):
                                                "label": a["label"]} for a in A["actions"]},
                        "events": events, "shadow": A["shadow"]},
              "design": {"size": [W, Hh], "scale": s}, "svg": {"frames_dir": "svg"},
-             "unity": {"ppu": 16 * s, "pivot": pivot}}
+             "unity": {"ppu": A.get("ppu", 16) * s, "pivot": pivot}}
         if A["kind"] == "animal":
             m["actor"]["species"] = A["species"]
         return m
@@ -1940,12 +1940,12 @@ def render_actor_sheets(A, out_dir, H, sc, export_scales, gif_zoom):
                                           dict(meta_at(s), variant_of=name))
         files["stunfx"], _ = H.write_sheet(f"{name}_stunfx", ras(stun, s), stun_anim, dir_, pw, ph,
                                            {"overlay_for": name, "design": {"size": [W, Hh], "scale": s},
-                                            "unity": {"ppu": 16 * s, "pivot": pivot}})
+                                            "unity": {"ppu": A.get("ppu", 16) * s, "pivot": pivot}})
         if proj:
             files["projectile"], _ = H.write_sheet(f"{name}_projectile", ras(proj[0], s, 16, 16), proj[1], dir_,
                                                    int(round(16 * s)), int(round(16 * s)),
                                                    {"element": A["element"], "design": {"size": [16, 16], "scale": s},
-                                                    "unity": {"ppu": 16 * s, "pivot": [0.5, 0.5]}})
+                                                    "unity": {"ppu": A.get("ppu", 16) * s, "pivot": [0.5, 0.5]}})
         if vectors:
             H.write_vectors(name, vec, anims, dir_, W, Hh, pw, ph, write_frames=True)
             if S is not None:
@@ -2054,6 +2054,8 @@ def render_actor(spec, out_dir, zoom, H):
     pal = _palette(spec, H)
     col = lambda c: H.color(pal, c)  # noqa: E731
     actors = [resolve(a, spec, col) for a in _actors(spec)]
+    for A in actors:  # Unity pixels per design unit: the game style's or the spec's unity.ppu, else 16
+        A["ppu"] = float((spec.get("unity") or {}).get("ppu") or 16)
     name = spec["name"]
     sc = float(spec.get("scale", 2))
     scales = [float(v) for v in (spec.get("export_scales") or [])]
