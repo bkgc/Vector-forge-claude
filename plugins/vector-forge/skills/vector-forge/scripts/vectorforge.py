@@ -679,7 +679,7 @@ def spec_role(spec):
         return spec["role"]
     if isinstance(ch, dict) and ch.get("role"):
         return ch["role"]
-    if spec.get("ui") or spec.get("uikit"):
+    if spec.get("ui") or spec.get("uikit") or spec.get("cards"):
         return "ui"
     if spec.get("vfx") or spec.get("magic"):
         return "vfx"
@@ -704,7 +704,7 @@ def apply_style(spec):
     for k in ("outline", "scale", "drop_shadow", "margin"):
         if k in st and k not in spec and not gen:
             spec[k] = st[k]
-    if "normal_map" in st and "normal_map" not in spec and not (spec.get("ui") or spec.get("uikit")):
+    if "normal_map" in st and "normal_map" not in spec and not (spec.get("ui") or spec.get("uikit") or spec.get("cards")):
         spec["normal_map"] = st["normal_map"]
     if "target" in st and "target" not in spec:
         spec["target"] = st["target"]
@@ -1930,7 +1930,7 @@ LINT_HOOKS = []    # fn(spec, pal, anims, frames_by_anim, raster) -> [warnings]
 RENDER_HOOKS = []  # fn(spec, pal, anims, frames_by_anim, out_dir, scale, result) -> None (extra outputs)
 SCENE_HOOKS = []   # fn([(spec, result), ...]) -> [warnings] across specs rendered together
 
-for _mod in ("vfenv", "vfgen", "vfkit", "vfinterior", "vfscene", "vfactor", "vfui", "vfmagic"):
+for _mod in ("vfenv", "vfgen", "vfkit", "vfinterior", "vfscene", "vfactor", "vfui", "vfmagic", "vfcards"):
     try:
         _m = __import__(_mod)
     except ModuleNotFoundError as _e:

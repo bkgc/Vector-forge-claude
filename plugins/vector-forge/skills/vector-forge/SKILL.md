@@ -178,6 +178,10 @@ For a complete game UI on one material and colour system, write a spec with a `"
 - **Alive where it helps**: toggles slide with an ease-out (`turn_on`, `turn_off`), spinners loop, and glowing frames pulse. Each has a sheet, an animated SVG and a GIF.
 - **9-slice**: buttons, bar frames and fills, frames and panels carry borders in the atlas JSON, scaled to the PNG size. Check the stretched tests in the preview.
 
+## Card games (a hand of cards from one spec)
+
+For card-battle games (Clash Royale style), write a spec with a `"cards"` block; see `examples/cards_arena.json` and *Cards (`cards`)* in `references/spec-format.md`. List the real cards with name, cost and rarity, and point `portrait` at the game's own sprites when they exist (PNGs are traced into vector shapes) so the hand matches the arena. Keep names short enough for the banner (lint says when one is not), and check the preview for the cost numbers, the four rarities and the grey disabled cards.
+
 ## Magic VFX (spell packs coloured by element)
 
 For spells, write a spec with a `"magic"` block; see `examples/magic_spells.json` and *Magic (`magic`)* in `references/spec-format.md`.

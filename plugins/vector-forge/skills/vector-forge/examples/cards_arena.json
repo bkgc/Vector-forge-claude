@@ -1,0 +1,15 @@
+{
+  "name": "cards_arena",
+  "cards": {
+    "size": [40, 52],
+    "cards": [
+      {"name": "Knight", "cost": 3, "rarity": "common"},
+      {"name": "Archers", "cost": 3, "rarity": "rare"},
+      {"name": "Witch", "cost": 5, "rarity": "epic"},
+      {"name": "Dragon", "cost": 4, "rarity": "legendary"},
+      {"name": "Giant", "cost": 5, "rarity": "rare"},
+      {"name": "Zap", "cost": 2, "rarity": "common"}
+    ],
+    "elixir": {"segments": 10, "segment_width": 10}
+  }
+}
